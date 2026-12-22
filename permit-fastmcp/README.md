@@ -291,4 +291,3 @@ uv run pytest
 ## License
 
 Apache-2.0. See [LICENSE](https://github.com/permitio/integrations/blob/main/permit-fastmcp/LICENSE).
-First published in [permitio/permit-fastmcp](https://github.com/permitio/permit-fastmcp).

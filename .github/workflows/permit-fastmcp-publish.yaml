@@ -53,6 +53,8 @@ jobs:
     defaults:
       run:
         working-directory: permit-fastmcp
+    outputs:
+      sha256sums: ${{ steps.build.outputs.sha256sums }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -64,10 +66,20 @@ jobs:
           version: 0.13.15
           enable-cache: false
       - name: Build the wheel and the sdist
-        run: uv build
+        id: build
+        run: |
+          uv build
+          sums=$(cd dist && sha256sum -- *.tar.gz *.whl)
+          echo "$sums" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo 'sha256sums<<EOF'
+            echo "$sums"
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
       - name: Check the contents of both
         run: uv run --no-project python scripts/check_dist.py
-      # Uploaded before the import below, so no dependency's code runs before the files are stored.
+      # The import below runs the dependencies' code, which could replace this artifact during the
+      # run. So the later jobs compare the files with the checksums taken right after the build.
       - name: Upload the wheel and the sdist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -98,12 +110,21 @@ jobs:
         with:
           name: permit-fastmcp-dist
           path: dist
+      # --check skips files that aren't in the list, so an added file needs the second command.
+      - name: Check that these are exactly the built files
+        working-directory: dist
+        env:
+          SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
+        run: |
+          sha256sum --check --strict <<< "$SHA256SUMS"
+          shopt -s dotglob
+          diff <(cut -c67- <<< "$SHA256SUMS" | sort) <(printf '%s\n' * | sort)
       - name: Publish with trusted publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   release:
     name: Create the GitHub release
-    needs: publish
+    needs: [build, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -114,6 +135,15 @@ jobs:
         with:
           name: permit-fastmcp-dist
           path: dist
+      # --check skips files that aren't in the list, so an added file needs the second command.
+      - name: Check that these are exactly the built files
+        working-directory: dist
+        env:
+          SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
+        run: |
+          sha256sum --check --strict <<< "$SHA256SUMS"
+          shopt -s dotglob
+          diff <(cut -c67- <<< "$SHA256SUMS" | sort) <(printf '%s\n' * | sort)
       - name: Create the release for the tag
         env:
           GH_TOKEN: ${{ github.token }}

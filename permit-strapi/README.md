@@ -245,7 +245,7 @@ data.
   the name of a field of the Strapi user, such as `username` or `companyId`.
 - When you remove a selected field from the Strapi user, use **Sync All Users** to clear its
   attribute in Permit. Do that before you save the user attributes again, because the plugin then
-  forgets the field.
+  forgets the field, and you have to delete the attribute in Permit yourself.
 - **Sync All Users** also says how many users in Permit have a key like `strapi-<user id>` but are
   not in Strapi. The Strapi log has their keys. They stay in Permit, because they can belong to
   another site. Delete them there if they do not.
@@ -259,7 +259,8 @@ data.
   usually after a second or so.
 - Bulk database calls such as `updateMany` and direct SQL are not noticed. Neither is a role or a
   relation of a user that you change from the other entry, such as the members of a team. Use **Sync
-  All Users** after them.
+  All Users** after them. It does not delete users: one that you deleted with `deleteMany` stays in
+  Permit, and the sync reports it.
 - Entries that your code creates or deletes with `strapi.db.query` instead of `strapi.documents` are
   not noticed either. Use **Sync Instances** for new ones, and delete the instances of deleted ones
   in Permit.
@@ -301,28 +302,38 @@ Your settings keep working, except for a PDP URL that is not a full `http://` or
 Signed-in users then get a 503 until you connect again on the settings page. Upgrade a test
 application first, because you may have to grant more in Permit.
 
-1. Update to Strapi 5.67 and Node.js 22.18 or later.
-2. Run `npm install @permitio/permit-strapi@2` and `npm run build`, and start Strapi.
-3. Select **Sync All Users** on the settings page right after the upgrade. This brings the
-   attributes of every user in Permit in line with your current mappings.
-4. Move the permissions of renamed resources, as described below.
+1. In Permit, create the renamed resources and their permissions, as described below. Otherwise
+   signed-in users lose access to these types until you do.
+2. Update to Strapi 5.67 and Node.js 22.18 or later.
+3. Run `npm install @permitio/permit-strapi@2` and `npm run build`, and start Strapi.
+4. Select **Sync All Users** on the settings page, before you save any user attributes there. For
+   every user in Strapi, the attributes in Permit that come from fields of the Strapi user then
+   match your mappings.
+5. Delete in Permit what is left: the users that the sync reports, if they are not from another
+   site, and attributes of fields that you had deselected before you removed them from the Strapi
+   user.
+6. If you use ReBAC, finish the renamed resources, as described below.
 
 ### Renamed resources
 
 In 1.x, all types in one API folder shared a resource with the name of the folder. Now each type has
 its own. Nothing changes for `api::article.article`. But `api::blog.post` was `blog` and is now
-`blog_post`. The plugin creates the new resource when Strapi starts, and a warning in the log names
-the old and the new key. Signed-in users get a 403, or an empty list with ReBAC or selected fields,
-until you move the permissions in Permit:
+`blog_post`. Without permissions on the new resource, signed-in users get a 403, or an empty list
+with ReBAC or selected fields.
 
-1. In the Policy Editor, grant on `blog_post` what each role has on `blog`. Create the resource sets
-   of `blog` again for `blog_post`.
-2. If you use ReBAC, grant the instance roles of `blog_post` their permissions. Select **Sync
-   Instances**, and assign the instance roles to the users again.
+Before you upgrade, in Permit:
+
+1. Create the resource `blog_post` with the actions, attributes and instance roles of `blog`.
+2. In the Policy Editor, grant on `blog_post` what each role has on `blog`, also the instance roles.
+   Create the resource sets of `blog` again for `blog_post`.
+
+After you upgrade:
+
+1. Compare with the Strapi log, where a warning names the old and the new keys. The plugin keeps
+   what it finds in Permit and adds what is missing.
+2. If you use ReBAC, select **Sync Instances**, and assign the instance roles to the users again.
+   Until then, these users have no access through them.
 3. Delete `blog` when you no longer need it. Keep it if there is a type `api::blog.blog`.
-
-To avoid the gap for role permissions, create `blog_post` with its actions and permissions in Permit
-before you upgrade. The plugin keeps what it finds and adds what is missing.
 
 ### Other changes
 

@@ -40,13 +40,23 @@ Only stable versions can be released.
    [`main`](https://github.com/permitio/integrations/commits/main), then approve the `npm`
    deployment. The summary of the run shows the SHA-256 of the archive.
 
+Push the next tag when this run has finished. Only one run can wait for another, so a third tag
+cancels the run that is waiting.
+
 The Strapi Marketplace shows the newest version on npm by itself.
 
 ## When a job fails
 
-If the reason is temporary, re-run the failed jobs. A re-run uses the same archive, and uploads
+If the reason is temporary, select "Re-run failed jobs". That uses the same archive, and uploads
 nothing when npm already has it. npm never accepts the same version twice, so a fix to the code needs
 a new version and a new tag.
+
+Don't select "Re-run all jobs" once the archive is on npm. It builds a new archive, and the check
+against npm then stops the run if that one "differs from the build".
+
+The last job can be re-run too. It publishes the GitHub release only after both files are uploaded.
+If it was interrupted, also delete the draft that it left. If it says that a release with the same
+tag name already exists, the release is complete.
 
 To compare npm with the archive again later, run
 [permit-strapi verify npm](https://github.com/permitio/integrations/actions/workflows/permit-strapi-verify-npm.yaml)

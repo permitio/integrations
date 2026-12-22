@@ -346,7 +346,8 @@ After you upgrade:
 | The settings page needs the permission **Manage Permit settings** | Grant it to the admin roles that need it |
 | The creator role is off until you turn it on | Turn on **Assign a role to the creator** for each type that needs it |
 | A selected relation to several entries is sent as `<field>Ids`, a list of IDs | Update the rules that use it |
-| Private fields are not sent, and big integers are sent as numbers | Update the rules that use them |
+| Big integers are sent as numbers | Update the rules that use these fields |
+| The settings page shows the [fields that you can select](#by-attributes-abac) | Check your selected fields and the rules that use them |
 | A JSON value with an `id` is sent as it is, not as `<field>Id` | Update the rules that use the field |
 | Types that you turned off in 1.x have no permissions left in Permit | Grant the permissions again when you turn protection on |
 | Deleting a role or turning protection off deletes nothing in Permit | Delete it there yourself |

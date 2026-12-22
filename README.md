@@ -3,6 +3,10 @@
 Packages that add [Permit.io](https://www.permit.io) authorization to frameworks and platforms.
 Each package lives in its own folder, with its own README, version, changelog and releases.
 
+| Package | What it adds Permit.io to | Registry |
+|---|---|---|
+| [n8n-nodes-permitio](n8n-nodes-permitio) | [n8n](https://n8n.io) workflows: permission checks, a user's permissions and the users who may approve a request | [npm](https://www.npmjs.com/package/@permitio/n8n-nodes-permitio) |
+
 Looking for something else?
 
 - Runnable sample apps: [permitio/examples](https://github.com/permitio/examples)

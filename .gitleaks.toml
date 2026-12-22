@@ -1,0 +1,10 @@
+# gitleaks' default rules. A package that needs a fake secret in a test adds a narrow allowlist here.
+[extend]
+useDefault = true
+
+# The default rules miss Permit.io API keys, the secret these packages are most likely to hold.
+[[rules]]
+id = "permit-api-key"
+description = "Permit.io API key"
+regex = '''permit_key_[A-Za-z0-9]{20,}'''
+keywords = ["permit_key_"]

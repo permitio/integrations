@@ -1,0 +1,8 @@
+# Spelling checks with typos (https://github.com/crate-ci/typos), run by prek and in CI.
+[files]
+# Lockfiles hold hashes and package names, not prose.
+extend-exclude = ["pnpm-lock.yaml", "package-lock.json"]
+
+[default]
+# Text that is right as written. Keep each pattern narrow, so the same letters elsewhere are checked.
+extend-ignore-re = []

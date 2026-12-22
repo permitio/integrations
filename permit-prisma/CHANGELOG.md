@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-22)
 
 - The source moved to [permitio/integrations](https://github.com/permitio/integrations/tree/main/permit-prisma).
   The package's links point there.
+- The `LICENSE` file is now the MIT license, as `package.json` already said. It was Apache-2.0.
+- The code is the same as in 0.1.0.
 
 ## 0.1.0 (2026-12-16)
 

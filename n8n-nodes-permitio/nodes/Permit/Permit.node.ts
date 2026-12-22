@@ -261,7 +261,7 @@ export class Permit implements INodeType {
           output.push({ json, pairedItem: { item: index } });
         }
       } catch (error) {
-        // NodeOperationError returns an error of its own type unchanged.
+        // The helpers throw NodeOperationErrors with fixed messages, and this keeps them unchanged.
         const failure = new NodeOperationError(this.getNode(), error as Error, {
           itemIndex: index,
         });

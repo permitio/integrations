@@ -41,6 +41,90 @@ function verifyIcon(file, icon) {
   }
 }
 
+const credentials = { apiKey: 'test-only', pdpUrl: 'https://pdp.example.test' };
+
+// The parts of n8n's execution context that the node uses.
+function execution(request, options = {}) {
+  const parameters = { operation: 'check', user: 'alice', action: 'read', resource: 'invoice' };
+  return {
+    getInputData: () => [{ json: { body: { note: 'private' } } }],
+    getNode: () => ({ name: 'Permit', type: `${packageName}.permit`, parameters: {} }),
+    getNodeParameter: (name, _index, fallback) => parameters[name] ?? fallback,
+    getCredentials: () => credentials,
+    continueOnFail: () => true,
+    helpers: { httpRequestWithAuthentication: request },
+    ...options,
+  };
+}
+
+function verifyCredential(credential, Workflow) {
+  const workflow = new Workflow({ nodes: [], connections: {}, active: false, nodeTypes: {} });
+  const node = { name: 'Permit', parameters: {} };
+  // N8n resolves the credential's request fields with the same call.
+  function evaluate(value) {
+    const keys = { $credentials: credentials };
+    return workflow.expression.getSimpleParameterValue(node, value, 'internal', keys);
+  }
+  const { Authorization } = credential.authenticate.properties.headers;
+  assert.equal(evaluate(Authorization), 'Bearer test-only');
+  assert.equal(evaluate(credential.test.request.baseURL), credentials.pdpUrl);
+}
+
+async function verifyDecision(node, credentialName) {
+  function request(name, options) {
+    assert.equal(name, credentialName);
+    assert.equal(options.baseURL, credentials.pdpUrl);
+    assert.equal(options.url, '/allowed');
+    assert.equal(options.body.user.key, 'alice');
+    return { allow: true };
+  }
+  const result = await node.execute.call(
+    execution(request, {
+      getCredentials: (name) => {
+        assert.equal(name, credentialName);
+        return credentials;
+      },
+    }),
+  );
+  assert.deepEqual(result, [[{ json: { allow: true }, pairedItem: { item: 0 } }]]);
+}
+
+function rejected(httpCode) {
+  return () => {
+    throw Object.assign(new Error('private'), { httpCode });
+  };
+}
+
+async function verifyFailures(node, NodeOperationError) {
+  const tool = {
+    getNode: () => ({ name: 'Permit', type: `${packageName}.permitTool`, parameters: {} }),
+    getNodeParameter: (name) => (name === 'enableAbacCheck' ? true : 'check'),
+  };
+  const cases = [
+    [/failed with status 401\./u, rejected('401')],
+    [/failed without an HTTP status\./u, rejected('ECONNREFUSED')],
+    [/unexpected response format/u, () => 'private'],
+    [/Could not read the field "operation"/u, undefined, { getNodeParameter: rejected() }],
+    [/Turn off Enable ABAC/u, undefined, tool],
+  ];
+  for (const [message, request, options] of cases) {
+    const [[{ json }]] = await node.execute.call(execution(request, options));
+    assert.deepEqual(Object.keys(json), ['error']);
+    assert.match(json.error, message);
+    assert.doesNotMatch(json.error, /private/u);
+    await assert.rejects(
+      node.execute.call(execution(request, { ...options, continueOnFail: () => false })),
+      (error) => {
+        assert.ok(error instanceof NodeOperationError);
+        assert.match(error.message, message);
+        assert.equal(error.context.itemIndex, 0);
+        assert.doesNotMatch(JSON.stringify(error), /private/u);
+        return true;
+      },
+    );
+  }
+}
+
 async function verifyPackage(fixture) {
   const load = createRequire(join(fixture, 'consumer.cjs'));
   const { n8n } = load(`${packageName}/package.json`);
@@ -61,37 +145,14 @@ async function verifyPackage(fixture) {
   verifyIcon(n8n.credentials[0], credential.icon);
   assert.deepEqual([node.description.inputs, node.description.outputs], [['main'], ['main']]);
 
-  const { Expression } = load('n8n-workflow');
-  const expression = new Expression({});
-  const credentials = { apiKey: 'test-only', pdpUrl: 'https://pdp.example.test' };
-  function evaluate(value) {
-    return expression.resolveSimpleParameterValue(value, { $credentials: credentials });
+  const workflowApi = load('n8n-workflow');
+  // N8n 2.50 registers the evaluator when it starts. Other versions need no such step.
+  if (workflowApi.Expression.registerLegacyEvaluator) {
+    workflowApi.Expression.registerLegacyEvaluator(load('@n8n/tournament').Tournament);
   }
-  assert.equal(
-    evaluate(credential.authenticate.properties.headers.Authorization),
-    'Bearer test-only',
-  );
-  assert.equal(evaluate(credential.test.request.baseURL), credentials.pdpUrl);
-
-  const parameters = { operation: 'check', user: 'alice', action: 'read', resource: 'invoice' };
-  const result = await node.execute.call({
-    getInputData: () => [{ json: {} }],
-    getNodeParameter: (name, _index, fallback) => parameters[name] ?? fallback,
-    getCredentials: (name) => {
-      assert.equal(name, credential.name);
-      return credentials;
-    },
-    helpers: {
-      httpRequestWithAuthentication(name, options) {
-        assert.equal(name, credential.name);
-        assert.equal(options.baseURL, credentials.pdpUrl);
-        assert.equal(options.url, '/allowed');
-        assert.equal(options.body.user.key, 'alice');
-        return { allow: true };
-      },
-    },
-  });
-  assert.deepEqual(result, [[{ json: { allow: true }, pairedItem: { item: 0 } }]]);
+  verifyCredential(credential, workflowApi.Workflow);
+  await verifyDecision(node, credential.name);
+  await verifyFailures(node, workflowApi.NodeOperationError);
 }
 
 // The fixture resolves the installed workflow peer but always reads the packed node.

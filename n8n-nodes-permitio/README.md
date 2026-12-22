@@ -112,18 +112,33 @@ failed items to their own branch.
 ### Use it as an AI Agent tool
 
 You can connect the node to the **Tool** input of an n8n **AI Agent**, for example so that the agent
-can look up who may approve a request. This needs no extra n8n setting. The model fills in only the
-fields where you use `$fromAI()`. Keep **User** and **Tenant** out of its control:
+can look up who may approve a request. This needs no extra n8n setting: n8n 1.85, 1.123, 2.50 and
+3.6 all offer the node as a tool without `N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE`.
+
+The model gets control of a field only if you use `$fromAI()` in it, which n8n's button for letting
+the model define a field also does. That works for every field except **Operation**. Your API key
+covers the whole Permit environment, so the PDP doesn't limit whom or what the model asks about.
+Decide it field by field:
+
+| Operation | Set these yourself | The model may fill in |
+| --- | --- | --- |
+| **Check** | User, Tenant, Action, Resource | Resource Key |
+| **Get User Permissions** | User | Resource Types |
+| **Get Authorized Users** | Tenant, Action, Resource Type | Resource Attributes (JSON) |
+
+If the model chooses **User**, a prompt can make it read another person's permissions. If it chooses
+the action and resource type, it can list the users behind any permission. A blank **Tenant** means
+the `default` tenant, so make sure that an expression there always has a value.
 
 - Enter a fixed value, or an expression that names an earlier node, such as
-  `{{ $('Verify user').first().json.employeeKey }}`. Don't use `$fromAI()` or `$json` for these
-  fields. In a tool, `$json` can hold arguments that the model wrote.
+  `{{ $('Verify user').first().json.employeeKey }}`. Don't use `$json` in the fields you set
+  yourself. In a tool, it can hold arguments that the model wrote.
 - Run the agent for one user per execution. In a tool, n8n resolves an expression for the first item
   only, so a check for a second item would use the first item's user.
 - Leave **Enable ABAC** off in **Check**. A tool has no verified item to read attributes from, so the
   node refuses the request.
-- Set **On Error** to **Continue**. Otherwise a failed request stops the workflow or gives the model
-  an empty answer, depending on the version of the **AI Agent** node.
+- Set **On Error** to **Continue**. Otherwise, depending on the version of the **AI Agent** node, a
+  failed request can stop the workflow or reach the model without a reason.
 
 A tool result is only information for the model. To protect an action, check the permission with a
 **Permit** node and an **If** node in front of it, outside the agent.

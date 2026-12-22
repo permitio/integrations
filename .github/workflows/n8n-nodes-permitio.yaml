@@ -210,6 +210,48 @@ jobs:
           printf '%s  %s\n' "$EXPECTED_SHA256" "$PERMIT_N8N_ARCHIVE" | sha256sum --check -
           node test/consumer.mjs
 
+  # The oldest n8n the node supports, and a recent release of each line that n8n supports.
+  n8n-host:
+    name: Packaged node (n8n ${{ matrix.n8n.version }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        n8n:
+          - version: '1.85.0'
+            digest: sha256:760ba1566c41d0f4ec56154d190fcfdaa1edd416241b918b520fe2bbc830d7ad
+          - version: '1.123.109'
+            digest: sha256:2f4d79345159acdbb1a387ecbab96cb28f4fa551a3608340f9501dbffe690d73
+          - version: '2.50.12'
+            digest: sha256:c3bbd8f0b599f729a494b6110e82f37ea7c3e3853ead29987942e9d5f5ef8efc
+          - version: '3.6.4'
+            digest: sha256:c2539249dee5873adad75a8e4ffb9fbe58e1de9a1ddb92991e50e7fd405c47a0
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: n8n-nodes-permitio/candidate
+      - name: Run the archive with this n8n's own n8n-workflow and Node.js
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+          IMAGE: docker.io/n8nio/n8n:${{ matrix.n8n.version }}@${{ matrix.n8n.digest }}
+          PERMIT_N8N_ARCHIVE: candidate/node.tgz
+        run: |
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$PERMIT_N8N_ARCHIVE" | sha256sum --check -
+          mkdir node_modules
+          docker run --rm --network none --user "$(id -u):$(id -g)" \
+            --volume "$PWD:/work" --workdir /work --env PERMIT_N8N_ARCHIVE \
+            --env NODE_PATH=/usr/local/lib/node_modules/n8n/node_modules \
+            --entrypoint node "$IMAGE" test/consumer.mjs
+
   review:
     name: Dependency review
     if: github.event_name == 'pull_request'

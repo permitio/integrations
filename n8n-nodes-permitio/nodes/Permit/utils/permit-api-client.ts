@@ -59,8 +59,20 @@ export function requestForItem(
   index: number,
   input: IDataObject,
 ): PermitRequest {
+  function field(name: string, fallback: string | boolean): unknown {
+    try {
+      return context.getNodeParameter(name, index, fallback);
+    } catch {
+      // Expression errors may quote data from the item.
+      throw new NodeOperationError(
+        context.getNode(),
+        `Could not read the field "${name}". Check its expression.`,
+        { itemIndex: index },
+      );
+    }
+  }
   function text(name: string): string {
-    const value = context.getNodeParameter(name, index, '');
+    const value = field(name, '');
     // An expression such as {{ $json.id }} can resolve to a number. The PDP expects text.
     if (typeof value === 'number') return String(value);
     if (typeof value === 'string') return value;
@@ -72,7 +84,7 @@ export function requestForItem(
   switch (operation) {
     case 'check': {
       const key = text('resourceKey');
-      const abac = context.getNodeParameter('enableAbacCheck', index, false);
+      const abac = Boolean(field('enableAbacCheck', false));
       if (abac && isTool(context)) {
         throw new NodeOperationError(
           context.getNode(),
@@ -100,7 +112,7 @@ export function requestForItem(
         .split(',')
         .map((type) => type.trim())
         .filter(Boolean);
-      const abac = context.getNodeParameter('enableAbac', index, false);
+      const abac = Boolean(field('enableAbac', false));
       return {
         url: '/user-permissions',
         body: {
@@ -111,12 +123,8 @@ export function requestForItem(
       };
     }
     case 'getAuthorizedUsers': {
-      const values = attributes(
-        context,
-        index,
-        context.getNodeParameter('resourceAttributes', index, '{}'),
-      );
-      const abac = context.getNodeParameter('enableAbacUsers', index, false);
+      const values = attributes(context, index, field('resourceAttributes', '{}'));
+      const abac = Boolean(field('enableAbacUsers', false));
       return {
         url: '/authorized_users',
         body: {

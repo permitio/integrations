@@ -21,15 +21,18 @@ requests are the same. Before you update, check these points:
   response that isn't an object or an array of objects is now an error. The Permit PDP answers all
   three operations with a single object, so its output doesn't change.
 - **Resource Attributes (JSON)** must be a JSON object. Other JSON values are now an error.
-- **n8n and Node.js.** The node needs n8n 1.85 or later on Node.js 20.19 or later. It is tested with
-  n8n 1.123, 2.50 and 3.6.
+- **n8n and Node.js.** The node needs n8n 1.85 or later. The minimum Node.js version rose from 20.15
+  to 20.19. CI runs the package with fake PDP answers in the official images of n8n 1.85, 1.123, 2.50
+  and 3.6. Workflows saved with 0.2.3 were run by hand in the same images, before and after the
+  update.
 
 Also in this version:
 
 - An n8n AI Agent can use the node as a tool. See the [README](README.md#use-it-as-an-ai-agent-tool).
 - The credential has an icon. Its **API Key** and **PDP URL** are marked as required, and **Resource
   Types** no longer is.
-- An error in a field's expression shows n8n's own message.
+- If a field's expression fails, the error names the field, without n8n's text, which can quote data
+  from the item.
 - The package is published from GitHub Actions with a provenance statement, and its source moved to
   [permitio/integrations](https://github.com/permitio/integrations/tree/main/n8n-nodes-permitio).
 

@@ -211,16 +211,21 @@ describe('Permit node', () => {
     });
   });
 
-  it('names the parameter problem when n8n cannot resolve an expression', async () => {
-    const { context, execute, request } = workflow([check]);
+  it.each([true, false])('names only the field of a failed expression (%j)', async (goesOn) => {
+    const { context, execute, request } = workflow([check], { continueOnFail: goesOn });
     context.getNodeParameter = () => {
-      throw new Error('Referenced node is unexecuted');
+      throw new Error('Unexpected token in "private item data"');
     };
-    await expect(execute()).rejects.toMatchObject({
-      name: 'NodeOperationError',
-      message: 'Referenced node is unexecuted',
-      context: { itemIndex: 0 },
-    });
+    const message = 'Could not read the field "operation". Check its expression.';
+    await (goesOn
+      ? expect(execute()).resolves.toEqual([
+          [{ json: { error: message }, pairedItem: { item: 0 } }],
+        ])
+      : expect(execute()).rejects.toMatchObject({
+          name: 'NodeOperationError',
+          message,
+          context: { itemIndex: 0 },
+        }));
     expect(request).not.toHaveBeenCalled();
   });
 

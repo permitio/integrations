@@ -1,0 +1,25 @@
+# prek runs these hooks from this folder, when a file in it changes. The repository-wide hooks
+# (secrets, spelling, workflows, shell scripts) live in the root .pre-commit-config.yaml.
+repos:
+  - repo: local
+    hooks:
+      - id: lockfile
+        name: Frozen dependency graph
+        entry: pnpm install --lockfile-only --offline --frozen-lockfile --ignore-scripts
+        language: system
+        pass_filenames: false
+      - id: oxlint
+        name: Oxlint
+        entry: pnpm run lint
+        language: system
+        pass_filenames: false
+      - id: oxfmt
+        name: Oxfmt
+        entry: pnpm run format:check
+        language: system
+        pass_filenames: false
+      - id: typescript
+        name: Strict TypeScript
+        entry: pnpm run typecheck
+        language: system
+        pass_filenames: false

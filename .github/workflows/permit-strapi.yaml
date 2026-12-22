@@ -1,0 +1,42 @@
+name: permit-strapi
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'permit-strapi/**'
+      - '.github/workflows/permit-strapi*.yaml'
+  pull_request:
+    paths:
+      - 'permit-strapi/**'
+      - '.github/workflows/permit-strapi*.yaml'
+
+concurrency:
+  # A new push to a PR cancels that PR's superseded run. Pushes to main get a
+  # group per commit, so no merge's run is cancelled or replaced while queued.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: Package
+    # The local path runs the caller's own commit. actionlint cannot parse the $/ form yet.
+    uses: ./.github/workflows/permit-strapi-validate.yaml # zizmor: ignore[self-repository]
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write # Comments on the pull request when it finds a vulnerable dependency.
+    steps:
+      - name: Check the dependencies that the pull request adds
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: on-failure

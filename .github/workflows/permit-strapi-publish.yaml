@@ -1,0 +1,202 @@
+name: permit-strapi publish
+
+# Publishes @permitio/permit-strapi to npm and creates its GitHub release
+# (permit-strapi/RELEASING.md). Tags are <package>-v<version>, so each package in this repository has
+# its own tags and its own publish workflow, the one that npm trusts for the package.
+on:
+  push:
+    tags: ['permit-strapi-v*']
+
+concurrency:
+  # One release at a time, so the version check against npm still holds when the upload starts.
+  group: permit-strapi-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  candidate:
+    name: Package
+    # The local path runs the caller's own commit. actionlint cannot parse the $/ form yet.
+    uses: ./.github/workflows/permit-strapi-validate.yaml # zizmor: ignore[self-repository]
+
+  registry:
+    name: Compare with the versions on npm
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: permit-strapi/scripts
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Download the tested archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+          path: candidate
+      # Fails for a version that is older than npm's latest, or on npm with other content.
+      - name: Check that npm can take this version
+        env:
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          echo "$DIGEST  candidate/plugin.tgz" | sha256sum --check -
+          node permit-strapi/scripts/npm-release.mjs check
+
+  # Runs no code from the package or its dependencies: only npm itself, on the tested archive.
+  publish:
+    name: Publish to npm
+    needs: [candidate, registry]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@permitio/permit-strapi
+    permissions:
+      id-token: write # npm trusted publishing: exchanged for a short-lived upload token.
+    steps:
+      # Without a checkout there is no .nvmrc. workflows.test.mjs keeps the two versions equal.
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Download the tested archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+          path: candidate
+      - name: Check that it is the tested archive
+        env:
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+        run: echo "$DIGEST  candidate/plugin.tgz" | sha256sum --check -
+      # An upload can succeed although npm reports an error. Then a re-run has nothing to upload.
+      # If npm can't answer, the upload is tried: npm refuses a version that it already has.
+      # The path needs its ./, because npm reads folder/file as a GitHub repository.
+      - name: Publish the tested archive with trusted publishing
+        env:
+          NODE_AUTH_TOKEN: ''
+          TAG: ${{ github.ref_name }}
+        run: |
+          tested=sha512-$(openssl dgst -sha512 -binary candidate/plugin.tgz | openssl base64 -A)
+          spec=@permitio/permit-strapi@${TAG#permit-strapi-v}
+          published=$(npm view "$spec" dist.integrity --prefer-online || true)
+          if [[ $published == "$tested" ]]; then
+            echo "npm already has this archive as $spec."
+          else
+            npm publish ./candidate/plugin.tgz --ignore-scripts --access public --provenance
+          fi
+
+  verify:
+    name: Compare the npm download with the tested archive
+    needs: [candidate, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: permit-strapi/scripts
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Download the tested archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+          path: candidate
+      - name: Compare a fresh consumer download with the tested archive
+        env:
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          echo "$DIGEST  candidate/plugin.tgz" | sha256sum --check -
+          node permit-strapi/scripts/npm-release.mjs verify
+
+  attest:
+    name: Attest the SBOM
+    needs: [candidate, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # Signs the attestation. npm refuses this job, which has no environment.
+      attestations: write # Stores the attestation.
+      artifact-metadata: write # Stores the attestation's artifact record.
+    steps:
+      - name: Download the tested archive and its SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+          path: candidate
+      - name: Check that both files are the tested ones
+        env:
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          SBOM_DIGEST: ${{ needs.candidate.outputs.sbom }}
+        run: |
+          echo "$DIGEST  candidate/plugin.tgz" | sha256sum --check -
+          echo "$SBOM_DIGEST  candidate/sbom.cdx.json" | sha256sum --check -
+      - name: Attest the tested archive's SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: candidate/plugin.tgz
+          sbom-path: candidate/sbom.cdx.json
+      - name: Verify the SBOM attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh attestation verify candidate/plugin.tgz --repo "$GITHUB_REPOSITORY"
+          --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/permit-strapi-publish.yaml"
+          --predicate-type https://cyclonedx.org/bom
+
+  release:
+    name: Create the GitHub release
+    needs: [candidate, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Creates the release.
+    steps:
+      - name: Download the tested archive and its SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+          path: candidate
+      - name: Create the release for the tag
+        env:
+          DIGEST: ${{ needs.candidate.outputs.digest }}
+          SBOM_DIGEST: ${{ needs.candidate.outputs.sbom }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          echo "$DIGEST  candidate/plugin.tgz" | sha256sum --check -
+          echo "$SBOM_DIGEST  candidate/sbom.cdx.json" | sha256sum --check -
+          version=${TAG#permit-strapi-v}
+          archive=candidate/permitio-permit-strapi-$version.tgz
+          mv candidate/plugin.tgz "$archive"
+          npm=https://www.npmjs.com/package/@permitio/permit-strapi/v/$version
+          changelog=$GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/permit-strapi/CHANGELOG.md
+          gh release create "$TAG" "$archive" candidate/sbom.cdx.json --verify-tag \
+            --title "@permitio/permit-strapi $version" \
+            --notes "[npm]($npm) | [Changelog]($changelog)"

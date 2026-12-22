@@ -1,0 +1,110 @@
+{
+  "name": "@permitio/permit-strapi",
+  "version": "2.0.0",
+  "description": "Fine-grained authorization for Strapi using Permit.io",
+  "keywords": [
+    "abac",
+    "authorization",
+    "fga",
+    "fine-grained-authorization",
+    "permit",
+    "permitio",
+    "rbac",
+    "rebac",
+    "strapi",
+    "strapi-plugin"
+  ],
+  "homepage": "https://github.com/permitio/integrations/tree/main/permit-strapi#readme",
+  "bugs": {
+    "url": "https://github.com/permitio/integrations/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Permit.io",
+    "email": "dev@permit.io",
+    "url": "https://permit.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/permitio/integrations.git",
+    "directory": "permit-strapi"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "exports": {
+    "./package.json": "./package.json",
+    "./strapi-admin": {
+      "types": {
+        "import": "./dist/admin/index.d.ts",
+        "require": "./dist/admin/index.d.cts"
+      },
+      "import": "./dist/admin/index.js",
+      "require": "./dist/admin/index.cjs",
+      "default": "./dist/admin/index.js"
+    },
+    "./strapi-server": {
+      "types": {
+        "import": "./dist/server/index.d.ts",
+        "require": "./dist/server/index.d.cts"
+      },
+      "import": "./dist/server/index.js",
+      "require": "./dist/server/index.cjs",
+      "default": "./dist/server/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "watch": "tsdown --watch",
+    "verify": "node scripts/verify.mjs",
+    "e2e": "node e2e/run.mjs",
+    "lint": "oxlint --deny-warnings admin server scripts e2e tsdown.config.ts vitest.config.ts",
+    "format": "oxfmt --write admin server scripts e2e *.json *.ts pnpm-workspace.yaml .oxfmtrc.json .oxlintrc.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --coverage",
+    "format:check": "oxfmt --check admin server scripts e2e *.json *.ts pnpm-workspace.yaml .oxfmtrc.json .oxlintrc.json"
+  },
+  "dependencies": {
+    "permitio": "3.1.0"
+  },
+  "devDependencies": {
+    "@strapi/design-system": "2.6.0",
+    "@strapi/icons": "2.6.0",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "24.19.5",
+    "@types/react": "18.3.33",
+    "@types/react-dom": "18.3.7",
+    "@vitest/coverage-v8": "5.1.2",
+    "jsdom": "31.3.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "styled-components": "6.7.0",
+    "tsdown": "0.23.10",
+    "typescript": "7.1.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@strapi/design-system": "^2.6.0",
+    "@strapi/icons": "^2.6.0",
+    "@strapi/strapi": "^5.67.0",
+    "react": "^18.0.0",
+    "react-dom": "^18.0.0",
+    "react-router-dom": "^6.30.3",
+    "styled-components": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "strapi": {
+    "kind": "plugin",
+    "name": "permit-strapi",
+    "displayName": "Permit.io",
+    "description": "Fine-grained authorization for Strapi using Permit.io"
+  }
+}

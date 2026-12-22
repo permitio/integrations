@@ -1,0 +1,126 @@
+name: permit-strapi validate
+
+# Every check of the package, for pull requests (permit-strapi.yaml) and for releases
+# (permit-strapi-publish.yaml). On a release tag it also keeps the tested archive.
+on:
+  workflow_call:
+    outputs:
+      artifact:
+        description: Artifact ID of the tested archive and its SBOM
+        value: ${{ jobs.validate.outputs.artifact }}
+      digest:
+        description: SHA-256 of the archive
+        value: ${{ jobs.validate.outputs.digest }}
+      sbom:
+        description: SHA-256 of the SBOM
+        value: ${{ jobs.validate.outputs.sbom }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+    working-directory: permit-strapi
+
+jobs:
+  validate:
+    name: Audit, test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      artifact: ${{ steps.archive.outputs.artifact-id }}
+      digest: ${{ steps.pack.outputs.digest }}
+      sbom: ${{ steps.sbom.outputs.digest }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-strapi/.nvmrc
+          package-manager-cache: false
+      - name: Check that the tag matches a stable version and the commit is on main
+        if: startsWith(github.ref, 'refs/tags/')
+        working-directory: .
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          .github/scripts/check-release-tag.sh permit-strapi "$RELEASE_TAG"
+          cd permit-strapi
+          node scripts/npm-release.mjs validate
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        env:
+          npm_config_ignore_scripts: 'true'
+        with:
+          package_json_file: permit-strapi/package.json
+          run_install: false
+      - name: Setup Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.77.0
+          cache: false
+      - name: Audit runtime and build dependencies before installation
+        run: bash scripts/audit.sh
+      - name: Install the locked dependencies without lifecycle scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run oxlint, oxfmt and tsc
+        run: |
+          pnpm run lint
+          pnpm run format:check
+          pnpm run typecheck
+      - name: Test the workflows and release scripts
+        run: node --test scripts/*.test.mjs
+      - name: Require a nonempty test run without skipped cases
+        run: |
+          report="$RUNNER_TEMP/vitest.json"
+          pnpm run test --reporter=default --reporter=json --outputFile.json="$report"
+          jq -e '.numTotalTests > 0 and .numPassedTests == .numTotalTests
+            and .numPendingTests == 0 and .numTodoTests == 0' "$report"
+      - name: Build and check the archive
+        id: pack
+        run: |
+          pnpm build
+          pnpm pack --ignore-scripts --out plugin.tgz
+          pnpm run verify plugin.tgz
+          digest=$(sha256sum plugin.tgz | cut -d' ' -f1)
+          echo "Archive SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - name: Setup the oldest supported Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.18.0'
+          package-manager-cache: false
+      - name: Check the archive on the oldest supported Node.js
+        run: node scripts/verify.mjs plugin.tgz
+      - name: Scan a fresh resolution of the published runtime dependencies
+        run: bash scripts/audit.sh plugin.tgz
+      - name: Setup the latest supported Node.js LTS
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.0'
+          package-manager-cache: false
+      - name: Check the archive on the latest supported LTS
+        run: node scripts/verify.mjs plugin.tgz
+      - name: Generate a CycloneDX SBOM from the scanned build dependencies
+        id: sbom
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          trivy convert --format cyclonedx --output sbom.cdx.json "$RUNNER_TEMP/trivy.json"
+          jq -e 'any(.components[]; .name == "permitio")' sbom.cdx.json
+          echo "digest=$(sha256sum sbom.cdx.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Keep the tested release archive
+        id: archive
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: permit-strapi-package-${{ github.run_attempt }}
+          path: |
+            permit-strapi/plugin.tgz
+            permit-strapi/sbom.cdx.json
+          if-no-files-found: error
+          retention-days: 30

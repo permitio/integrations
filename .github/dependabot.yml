@@ -173,3 +173,23 @@ updates:
         patterns: ['*']
     commit-message:
       prefix: deps
+  # A published library, but its one dependency is pinned, so Dependabot raises the pin.
+  - package-ecosystem: npm
+    versioning-strategy: increase
+    directory: /permit-strapi
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      runtime-dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+        patterns:
+          - '*'
+      development-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+        patterns:
+          - '*'

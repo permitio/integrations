@@ -10,6 +10,7 @@ Each package lives in its own folder, with its own README, version, changelog an
 | [permit-fastmcp](permit-fastmcp) | [FastMCP](https://gofastmcp.com) servers: which tools, resources and prompts each user may use | [PyPI](https://pypi.org/project/permit-fastmcp/) |
 | [permit-langflow](permit-langflow) | [Langflow](https://www.langflow.org) flows: JWT, permission and data-filter components | [PyPI](https://pypi.org/project/permit-langflow/) |
 | [permit-prisma](permit-prisma) (Apache-2.0) | [Prisma](https://www.prisma.io) ORM: permission checks, data filtering and field masking on Prisma Client queries | [npm](https://www.npmjs.com/package/@permitio/permit-prisma) |
+| [permit-strapi](permit-strapi) | [Strapi](https://strapi.io) 5: what each signed-in user of the REST and GraphQL API may do with your content | [npm](https://www.npmjs.com/package/@permitio/permit-strapi) |
 
 Looking for something else?
 

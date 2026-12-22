@@ -1,0 +1,17 @@
+engineStrict: true
+ignoreScripts: true
+minimumReleaseAge: 10080
+pmOnFail: error
+savePrefix: ''
+autoInstallPeers: false
+permissions:
+  tsdown:
+    skills: false
+# n8n's development runtime pins affected Zod and semver releases.
+# The installed community node uses the n8n host's own workflow library.
+overrides:
+  zod@3.25.76: 4.6.7
+  semver@7.7.3: 7.8.6
+# Use Zod 4's IPv4 and IPv6 checks in the test host until n8n upgrades.
+patchedDependencies:
+  n8n-workflow@3.6.1: patches/n8n-workflow.patch

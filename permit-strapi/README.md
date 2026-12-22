@@ -303,13 +303,15 @@ application first, because you may have to grant more in Permit.
 
 1. In Permit, create the renamed resources and their permissions, as described below. Otherwise
    signed-in users lose access to these types until you do.
-2. Update to Strapi 5.67 and Node.js 22.18 or later.
-3. Run `npm install @permitio/permit-strapi@2` and `npm run build`, and start Strapi.
-4. Select **Sync All Users** on the settings page. For every user in Strapi, the attributes in
+2. Back up the Strapi database. The backup also keeps your settings from 1.x, such as the list of
+   selected fields.
+3. Update to Strapi 5.67 and Node.js 22.18 or later.
+4. Run `npm install @permitio/permit-strapi@2` and `npm run build`, and start Strapi.
+5. Select **Sync All Users** on the settings page. For every user in Strapi, the attributes in
    Permit that come from fields of the Strapi user then match your mappings.
-5. Delete in Permit what is left: the users that the sync reports, if they are not from another
+6. Delete in Permit what is left: the users that the sync reports, if they are not from another
    site, and attributes of fields that the Strapi user no longer has, if the sync left them.
-6. If you use ReBAC, finish the renamed resources, as described below.
+7. If you use ReBAC, finish the renamed resources, as described below.
 
 ### Renamed resources
 

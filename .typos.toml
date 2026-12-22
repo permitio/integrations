@@ -5,4 +5,7 @@ extend-exclude = ["pnpm-lock.yaml", "package-lock.json"]
 
 [default]
 # Text that is right as written. Keep each pattern narrow, so the same letters elsewhere are checked.
-extend-ignore-re = []
+extend-ignore-re = [
+    # LangChain's async method for adding documents to a vector store.
+    '\baadd_documents\b',
+]

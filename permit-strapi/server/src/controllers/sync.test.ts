@@ -21,9 +21,11 @@ function setup(stored: Record<string, unknown>) {
 
 it('syncs all users and all documents of a type', async () => {
   const host = setup({ config: CONNECTION });
-  const result = { status: 200, body: { synced: 1, failed: 0, total: 1 } };
-  await expect(callRoute(host, 'POST /sync-users')).resolves.toEqual(result);
-  await expect(callRoute(host, `POST /sync-instances/${ARTICLE}`)).resolves.toEqual(result);
+  const body = { synced: 1, failed: 0, total: 1 };
+  const users = { status: 200, body: { ...body, notInStrapi: 0 } };
+  await expect(callRoute(host, 'POST /sync-users')).resolves.toEqual(users);
+  const instances = callRoute(host, `POST /sync-instances/${ARTICLE}`);
+  await expect(instances).resolves.toEqual({ status: 200, body });
 });
 
 it('refuses both without a connection', async () => {

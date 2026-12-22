@@ -243,6 +243,12 @@ data.
   permissions. Delete there what you no longer need.
 - Two things always follow Strapi: who has a role that exists in Strapi, and user attributes with
   the name of a field of the Strapi user, such as `username` or `companyId`.
+- When you remove a selected field from the Strapi user, use **Sync All Users** to clear its
+  attribute in Permit. Do that before you save the user attributes again, because the plugin then
+  forgets the field.
+- **Sync All Users** also says how many users in Permit have a key like `strapi-<user id>` but are
+  not in Strapi. The Strapi log has their keys. They stay in Permit, because they can belong to
+  another site. Delete them there if they do not.
 - A user whose change or deletion Permit did not answer is synced again every minute, also after a
   restart. Roles are synced again when Strapi starts, when a role changes and when you save a
   setting other than the ReBAC settings.

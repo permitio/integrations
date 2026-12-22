@@ -51,7 +51,10 @@ export function createFakePermit(apiKey) {
     // Decisions follow `policy.mjs` itself.
     'POST /condition_sets': () => null,
     'POST /set_rules': () => null,
-    'GET /users': () => ({ data: Object.values(tree.users).map((user) => withRoles(user)) }),
+    'GET /users': () => {
+      const data = Object.values(tree.users).map((user) => withRoles(user));
+      return { data, total_count: data.length };
+    },
     'GET /role_assignments': (_body, query) =>
       assignments.filter((item) =>
         ['user', 'role', 'resource_instance'].every(

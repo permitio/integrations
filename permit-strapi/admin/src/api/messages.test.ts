@@ -40,6 +40,31 @@ describe('describeSync', () => {
       'Synced 3 of 5 users. 2 failed. Check the Strapi log for the reason.',
     ],
     [{ synced: 0, failed: 0, total: 0 }, 'success', 'There are no users to sync.'],
+    [{ synced: 5, failed: 0, total: 5, notInStrapi: 0 }, 'success', 'Synced 5 of 5 users.'],
+    [
+      { synced: 5, failed: 0, total: 5, notInStrapi: 2 },
+      'warning',
+      'Synced 5 of 5 users. 2 users in Permit are not in Strapi. Delete them in Permit if they ' +
+        'are not from another site. The Strapi log has their keys.',
+    ],
+    [
+      { synced: 0, failed: 0, total: 0, notInStrapi: 1 },
+      'warning',
+      'There are no users to sync. 1 user in Permit is not in Strapi. Delete it in Permit if it ' +
+        'is not from another site. The Strapi log has its key.',
+    ],
+    [
+      { synced: 0, failed: 0, total: 0, notInStrapi: null },
+      'warning',
+      'There are no users to sync. Could not check for users in Permit that are not in Strapi. ' +
+        'Run the sync again.',
+    ],
+    [
+      { synced: 0, failed: 5, total: 5, notInStrapi: null },
+      'danger',
+      'Synced 0 of 5 users. 5 failed. Check the Strapi log for the reason. Could not check for ' +
+        'users in Permit that are not in Strapi. Run the sync again.',
+    ],
   ])('describes %o', (result, kind, message) => {
     expect(describeSync(result, 'users')).toEqual({ kind, message });
   });

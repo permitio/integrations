@@ -35,6 +35,8 @@ export interface Settings {
   readonly excluded: readonly string[];
   /** User fields sent to Permit as user attributes. */
   readonly userFields: readonly string[];
+  /** The same list as it is stored, also with fields that the schema no longer has. */
+  readonly storedUserFields: readonly string[];
   /** Fields sent to Permit as resource attributes, by content type UID. */
   readonly resourceFields: Readonly<Record<string, readonly string[]>>;
   /** By content type UID. */
@@ -96,6 +98,7 @@ const configService = ({ strapi }: { strapi: Strapi }) => {
       connection,
       excluded: asList(excluded, KEYS.excluded),
       userFields: mappableFields('plugin::users-permissions.user', userFields, KEYS.userFields),
+      storedUserFields: asList(userFields, KEYS.userFields),
       resourceFields: Object.fromEntries(
         Object.entries(asRecord(resourceFields, KEYS.resourceFields)).map(([uid, fields]) => [
           uid,

@@ -106,6 +106,26 @@ describe('syncUser', () => {
     expect(inPermit(1)?.attributes).toEqual({ clearance: 'high', strapiId: 1 });
   });
 
+  it.each([
+    ['one user', (users: Users) => users.syncUser(1)],
+    ['all users', (users: Users) => users.syncAllUsers()],
+  ])('clears a mapped field that the schema no longer has, for %s', async (_name, sync) => {
+    const { users, inPermit } = setup([createUser(1, { region: 'eu' })], {
+      userAttributeMappings: ['region', 'team', 'company'],
+    });
+    await users.syncUser(1);
+    const attributes = {
+      region: 'eu',
+      team: 'blue',
+      companyId: 3,
+      clearance: 'high',
+      strapiId: 1,
+    };
+    Object.assign(inPermit(1) ?? {}, { attributes });
+    await sync(users);
+    expect(inPermit(1)?.attributes).toEqual({ region: 'eu', clearance: 'high', strapiId: 1 });
+  });
+
   it('sends a mapped relation as the ID of the related entry', async () => {
     const { users, inPermit } = setup([createUser(1, { region: 'eu' })], {
       userAttributeMappings: ['region', 'role'],
@@ -300,22 +320,37 @@ describe('syncUser', () => {
 const many = (count: number, changes = {}) =>
   Array.from({ length: count }, (_, index) => createUser(index + 1, changes));
 
+function addToPermit({ permit }: ReturnType<typeof setup>, ...keys: string[]) {
+  for (const key of keys) {
+    const user = { key, email: `${key}@example.com`, first_name: 'Jane', attributes: {} };
+    permit.state.users.set(key, user);
+  }
+}
+
 describe('syncAllUsers', () => {
   it('syncs every user in bulk, and has nothing to write the second time', async () => {
     const { permit, users } = setup(many(1200));
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 1200, failed: 0, total: 1200 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({
+      synced: 1200,
+      failed: 0,
+      total: 1200,
+    });
     expect(permit.state.users.size).toBe(1200);
     expect(permit.rolesOf('strapi-1200')).toEqual(['editor']);
     expect(permit.api.users.bulkUserCreate).toHaveBeenCalledTimes(3);
     expect(permit.api.users.sync).not.toHaveBeenCalled();
     const writes = permit.countWrites();
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 1200, failed: 0, total: 1200 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({
+      synced: 1200,
+      failed: 0,
+      total: 1200,
+    });
     expect(permit.countWrites()).toBe(writes);
   });
 
   it('syncs no users without an empty bulk call', async () => {
     const { permit, users } = setup([]);
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 0, failed: 0, total: 0 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 0, failed: 0, total: 0 });
     expect(permit.api.users.bulkUserCreate).not.toHaveBeenCalled();
     expect(permit.api.roleAssignments.bulkAssign).not.toHaveBeenCalled();
   });
@@ -328,7 +363,7 @@ describe('syncAllUsers', () => {
     permit.state.assignments.push({ user: 'strapi-2', role: 'auditor', tenant: 'default' });
     change(2, { username: 'renamed', role: WRITER });
     change(3, { role: PUBLIC });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 3, failed: 0, total: 3 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 3, failed: 0, total: 3 });
     expect(inPermit(2)).toMatchObject({
       first_name: 'renamed',
       attributes: { clearance: 'high', strapiId: 2 },
@@ -343,10 +378,10 @@ describe('syncAllUsers', () => {
     change(2, { email: 'user@localhost' });
     change(4, { email: 'user@localhost' });
     const result = { synced: 4, failed: 0, total: 4 };
-    await expect(users.syncAllUsers()).resolves.toEqual(result);
+    await expect(users.syncAllUsers()).resolves.toMatchObject(result);
     expect([inPermit(1)?.email, inPermit(2)?.email]).toEqual(['user1@example.com', null]);
     change(1, { email: 'other@localhost' });
-    await expect(users.syncAllUsers()).resolves.toEqual(result);
+    await expect(users.syncAllUsers()).resolves.toMatchObject(result);
     expect(inPermit(1)?.email).toBeNull();
     expect(permit.rolesOf('strapi-4')).toEqual(['editor']);
     expect(permit.api.users.sync).not.toHaveBeenCalled();
@@ -361,7 +396,7 @@ describe('syncAllUsers', () => {
       if (user.key === 'strapi-3') throw permitApiError(422, 'VALIDATION_ERROR');
       return accept?.(user) ?? {};
     });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 4, failed: 1, total: 5 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 4, failed: 1, total: 5 });
     expect(inPermit(5)).toBeDefined();
     expect(host.log.error).toHaveBeenCalledWith(expect.stringContaining('strapi-3'));
   });
@@ -370,7 +405,7 @@ describe('syncAllUsers', () => {
     const { permit, users } = setup([...many(2), createUser(3, { region: 7 })], {
       userAttributeMappings: ['region'],
     });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 2, failed: 1, total: 3 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 2, failed: 1, total: 3 });
     expect(permit.rolesOf('strapi-3')).toEqual(['editor']);
   });
 
@@ -381,7 +416,11 @@ describe('syncAllUsers', () => {
     create
       .mockImplementationOnce(async (batch) => accept?.(batch) ?? {})
       .mockRejectedValue(new Error('offline'));
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 500, failed: 700, total: 1200 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({
+      synced: 500,
+      failed: 700,
+      total: 1200,
+    });
     expect(host.log.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stopped'));
   });
 
@@ -411,7 +450,7 @@ describe('syncAllUsers', () => {
         });
       const result = users.syncAllUsers();
       await vi.runAllTimersAsync();
-      await expect(result).resolves.toEqual({ synced: 1200, failed: 0, total: 1200 });
+      await expect(result).resolves.toMatchObject({ synced: 1200, failed: 0, total: 1200 });
       expect(host.log.error).not.toHaveBeenCalled();
       expect(permit.state.assignments).toHaveLength(1200);
     });
@@ -425,7 +464,7 @@ describe('syncAllUsers', () => {
         .mockRejectedValue(timeout);
       const result = users.syncAllUsers();
       await vi.runAllTimersAsync();
-      await expect(result).resolves.toEqual({ synced: 500, failed: 700, total: 1200 });
+      await expect(result).resolves.toMatchObject({ synced: 500, failed: 700, total: 1200 });
       expect(bulkUserCreate).toHaveBeenCalledTimes(5);
       expect(host.log.error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('stopped'));
     });
@@ -441,7 +480,7 @@ describe('syncAllUsers', () => {
       rows.pop();
       return accept?.(batch) ?? {};
     });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 3, failed: 0, total: 3 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 3, failed: 0, total: 3 });
     expect(inPermit(1)?.first_name).toBe('newer');
     expect(permit.rolesOf('strapi-1')).toEqual([]);
     expect(inPermit(3)).toBeUndefined();
@@ -458,7 +497,7 @@ describe('syncAllUsers', () => {
       await users.syncUser(1);
       return accept?.(rows) ?? {};
     });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 1, failed: 0, total: 1 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 1, failed: 0, total: 1 });
     expect(permit.rolesOf('strapi-1')).toEqual([]);
   });
 
@@ -471,7 +510,7 @@ describe('syncAllUsers', () => {
       if (user.key === 'strapi-3') throw permitApiError(500, 'UNEXPECTED_ERROR');
       return accept?.(user) ?? {};
     });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 2, failed: 1, total: 3 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 2, failed: 1, total: 3 });
     expect(permit.rolesOf('strapi-2')).toEqual(['editor']);
   });
 
@@ -483,7 +522,11 @@ describe('syncAllUsers', () => {
       host.service('client').getClient = async () => null;
       return accept?.(batch) ?? {};
     });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 500, failed: 700, total: 1200 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({
+      synced: 500,
+      failed: 700,
+      total: 1200,
+    });
     expect(bulkUserCreate).toHaveBeenCalledOnce();
   });
 
@@ -492,8 +535,75 @@ describe('syncAllUsers', () => {
     await users.syncAllUsers();
     Object.assign(inPermit(1)?.attributes ?? {}, { clearance: 'high' });
     permit.api.users.list.mockResolvedValueOnce({ data: [], total_count: 0 });
-    await expect(users.syncAllUsers()).resolves.toEqual({ synced: 2, failed: 0, total: 2 });
+    await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 2, failed: 0, total: 2 });
     expect(inPermit(1)?.attributes).toEqual({ clearance: 'high', strapiId: 1 });
+  });
+
+  describe('users in Permit that are not in Strapi', () => {
+    it('counts and logs them by key, and leaves them in Permit', async () => {
+      const context = setup(many(2));
+      const { permit, host, users } = context;
+      addToPermit(context, 'strapi-7', 'strapi-12', 'jane', 'strapi-admin', 'x-strapi-8');
+      const result = { synced: 2, failed: 0, total: 2, notInStrapi: 2 };
+      await expect(users.syncAllUsers()).resolves.toEqual(result);
+      expect(permit.state.users.size).toBe(7);
+      expect(permit.api.users.delete).not.toHaveBeenCalled();
+      expect(host.log.warn).toHaveBeenCalledExactlyOnceWith(
+        expect.stringMatching(/strapi-7, strapi-12\. /u),
+      );
+      expect(host.log.warn).not.toHaveBeenCalledWith(expect.stringMatching(/@|jane/iu));
+    });
+
+    it('are none after a sync of everything', async () => {
+      const { host, users } = setup(many(100));
+      await users.syncAllUsers();
+      await expect(users.syncAllUsers()).resolves.toMatchObject({ notInStrapi: 0 });
+      expect(host.log.warn).not.toHaveBeenCalled();
+    });
+
+    it('are counted in full, also without users in Strapi, but not all logged', async () => {
+      const context = setup([]);
+      addToPermit(context, ...Array.from({ length: 130 }, (_, index) => `strapi-${index + 1}`));
+      const result = { synced: 0, failed: 0, total: 0, notInStrapi: 130 };
+      await expect(context.users.syncAllUsers()).resolves.toEqual(result);
+      const [message] = context.host.log.warn.mock.calls[0] ?? [];
+      expect(message).toContain('strapi-100 and 30 more. ');
+      expect(message).not.toContain('strapi-101');
+    });
+
+    it('are not known when users came or went while the list was read', async () => {
+      const context = setup(many(1));
+      const { permit, host, users } = context;
+      addToPermit(context, ...Array.from({ length: 150 }, (_, index) => `strapi-${index + 2}`));
+      const { list } = permit.api.users;
+      const read = list.getMockImplementation();
+      list.mockImplementationOnce(async (paging) => {
+        const page = await read?.(paging);
+        permit.state.users.delete('strapi-2');
+        return page ?? { data: [], total_count: 0 };
+      });
+      const result = { synced: 1, failed: 0, total: 1, notInStrapi: null };
+      await expect(users.syncAllUsers()).resolves.toEqual(result);
+      expect(host.log.warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('incomplete'));
+    });
+
+    it('are not known when the list does not load', async () => {
+      const context = setup([]);
+      addToPermit(context, 'strapi-7');
+      context.permit.api.users.list.mockRejectedValue(permitApiError(500, 'FAILED'));
+      const result = { synced: 0, failed: 0, total: 0, notInStrapi: null };
+      await expect(context.users.syncAllUsers()).resolves.toEqual(result);
+      expect(context.host.log.error).toHaveBeenCalledWith(expect.stringContaining('stopped'));
+    });
+
+    it('are not known when the sync stops before the last user', async () => {
+      const { permit, users } = setup(many(3));
+      await users.syncAllUsers();
+      permit.state.users.get('strapi-1')!.first_name = 'old';
+      permit.api.users.bulkUserReplace.mockRejectedValue(permitApiError(401, 'UNAUTHORIZED'));
+      const result = { synced: 0, failed: 3, total: 3, notInStrapi: null };
+      await expect(users.syncAllUsers()).resolves.toEqual(result);
+    });
   });
 
   it('joins a sync that is already running', async () => {

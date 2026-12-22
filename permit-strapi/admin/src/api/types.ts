@@ -52,4 +52,6 @@ export interface SyncResult {
   synced: number;
   failed: number;
   total: number;
+  /** Only for users: how many Permit has that Strapi does not have. Null when it is not known. */
+  notInStrapi?: number | null;
 }

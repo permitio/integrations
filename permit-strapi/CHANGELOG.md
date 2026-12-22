@@ -17,6 +17,8 @@ install this version.
 - The creator of an entry can get an instance role on it.
 - Synchronization keeps what you add in Permit and deletes no resources, roles or permissions.
 - A user change that Permit did not answer is sent again, also after a restart.
+- **Sync All Users** clears the attributes of selected fields that the Strapi user no longer has,
+  and reports users in Permit that are not in Strapi.
 
 [2.0.0]: https://github.com/permitio/integrations/releases/tag/permit-strapi-v2.0.0
 [upgrade]: https://github.com/permitio/integrations/tree/main/permit-strapi#upgrade-from-1x

@@ -67,6 +67,8 @@ module.exports = factories.createCoreController('api::article.article', () => ({
   Object.assign(plugin.contentTypes.user.schema.attributes, {
     region: { type: 'string' },
     company: { type: 'relation', relation: 'manyToOne', target: 'api::company.company' },
+    // Gone after the restart.
+    ...(process.env.E2E_PREFIX === '/api' && { team: { type: 'string' } }),
   });
   return plugin;
 };`,

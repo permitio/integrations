@@ -29,8 +29,7 @@ export function describeFailure(summary: string, error: unknown): string {
   return `${summary} Check the Strapi log for the reason.`;
 }
 
-/** Turns the counts of a sync into a message. Only a sync of everything is shown as a success. */
-export function describeSync({ synced, failed, total }: SyncResult, noun: string): Outcome {
+function describeCounts({ synced, failed, total }: SyncResult, noun: string): Outcome {
   if (total === 0) return { kind: 'success', message: `There are no ${noun} to sync.` };
   const message = `Synced ${synced} of ${total} ${noun}.`;
   const missed = Math.max(failed, total - synced);
@@ -39,4 +38,26 @@ export function describeSync({ synced, failed, total }: SyncResult, noun: string
     kind: synced === 0 ? 'danger' : 'warning',
     message: `${message} ${missed} failed. Check the Strapi log for the reason.`,
   };
+}
+
+/** Says what is known about users that only Permit has, or nothing when there are none. */
+function describeNotInStrapi(count: number | null): string {
+  if (count === 0) return '';
+  if (count === null) {
+    return 'Could not check for users in Permit that are not in Strapi. Run the sync again.';
+  }
+  return count === 1
+    ? '1 user in Permit is not in Strapi. Delete it in Permit if it is not from another site. ' +
+        'The Strapi log has its key.'
+    : `${count} users in Permit are not in Strapi. Delete them in Permit if they are not from ` +
+        'another site. The Strapi log has their keys.';
+}
+
+/** Turns the counts of a sync into a message. Only a sync of everything is shown as a success. */
+export function describeSync(result: SyncResult, noun: string): Outcome {
+  const { kind, message } = describeCounts(result, noun);
+  const { notInStrapi = 0 } = result;
+  const addition = describeNotInStrapi(notInStrapi);
+  if (!addition) return { kind, message };
+  return { kind: kind === 'success' ? 'warning' : kind, message: `${message} ${addition}` };
 }

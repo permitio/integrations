@@ -20,11 +20,20 @@ const DEFAULT_TENANT = 'default';
 const CONCURRENCY = 5;
 /** Rounds for a user who keeps changing while being synced. */
 const MAX_ROUNDS = 5;
+const MAX_LOGGED_KEYS = 100;
 
 export interface SyncResult {
   synced: number;
   failed: number;
   total: number;
+}
+
+export interface UserSyncResult extends SyncResult {
+  /**
+   * How many users Permit has under a key of this plugin that Strapi does not have. They can belong
+   * to another site, so they are not deleted. Null when it is not known.
+   */
+  notInStrapi: number | null;
 }
 
 /** What Permit should have for a user, as far as Strapi decides it. */
@@ -69,6 +78,7 @@ class ConnectionChangedError extends Error {
 }
 
 export const userKey = (id: number | string) => `strapi-${id}`;
+const USER_KEY = /^strapi-\d+$/u;
 
 const assignment = (user: string, role: string) => ({ user, role, tenant: DEFAULT_TENANT });
 
@@ -104,6 +114,20 @@ async function sendUsers(
   }
 }
 
+/** Reads all users in Permit, and whether none was missed because others came or went meanwhile. */
+async function readPermitUsers({ api }: IPermitClient) {
+  let count = 0;
+  const rows = await readList((paging) =>
+    retryUnanswered(async () => {
+      const { data, total_count } = await api.users.list(paging);
+      count = Math.max(count, total_count);
+      return data;
+    }),
+  );
+  const existing = new Map(rows.map((user) => [user.key, user]));
+  return { existing, isComplete: existing.size === count };
+}
+
 /** Returns the keys of the users that Permit has without their email address. */
 async function applyInBulk({ api }: IPermitClient, plans: Plan[]): Promise<string[]> {
   const created: UserCreate[] = [];
@@ -126,7 +150,7 @@ async function applyInBulk({ api }: IPermitClient, plans: Plan[]): Promise<strin
 
 const usersService = ({ strapi }: { strapi: Strapi }) => {
   const enqueue = createQueue<boolean>(CONCURRENCY);
-  let runningSync: Promise<SyncResult> | undefined;
+  let runningSync: Promise<UserSyncResult> | undefined;
 
   const plugin = () => strapi.plugin('permit-strapi');
   const logError = (message: string) => strapi.log.error(`[permit-strapi] ${message}`);
@@ -141,21 +165,33 @@ const usersService = ({ strapi }: { strapi: Strapi }) => {
     );
   }
 
+  function reportNotInStrapi(keys: string[]) {
+    if (keys.length === 0) return;
+    const more = keys.length > MAX_LOGGED_KEYS ? ` and ${keys.length - MAX_LOGGED_KEYS} more` : '';
+    strapi.log.warn(
+      '[permit-strapi] Users in Permit that are not in Strapi: ' +
+        `${keys.slice(0, MAX_LOGGED_KEYS).join(', ')}${more}. ` +
+        'Delete them in Permit if they are not from another site.',
+    );
+  }
+
   /**
    * Every attribute a user field can have in Permit, mapped now or not. So the value of a field that
    * is no longer mapped goes away, and so do the private fields that 1.0.1 could send.
+   *
+   * @param stored - The stored mapping. It can have fields that are gone from the schema.
    */
-  function ownedAttributes(): Set<string> {
-    const fields = Object.keys(strapi.contentTypes[USER_UID]?.attributes ?? {});
+  function ownedAttributes(stored: readonly string[]): Set<string> {
+    const fields = [...Object.keys(strapi.contentTypes[USER_UID]?.attributes ?? {}), ...stored];
     return new Set(['strapiId', ...fields.flatMap((name) => [name, `${name}Id`, `${name}Ids`])]);
   }
 
   async function readOwnership(): Promise<Ownership> {
-    const [{ userFields: fields }, roles] = await Promise.all([
+    const [{ userFields: fields, storedUserFields }, roles] = await Promise.all([
       settings(),
       plugin().service('roles').getStrapiKeys(),
     ]);
-    return { fields, attributes: ownedAttributes(), roles };
+    return { fields, attributes: ownedAttributes(storedUserFields), roles };
   }
 
   function wantedOf(user: User, fields: readonly string[]): Wanted {
@@ -349,30 +385,39 @@ const usersService = ({ strapi }: { strapi: Strapi }) => {
     return page.length - failed;
   }
 
-  async function syncAll(): Promise<SyncResult> {
+  async function syncAll(): Promise<UserSyncResult> {
     const permit = await getClient();
     if (!permit) throw new Error('The plugin is not connected to Permit');
     let synced = 0;
     let total = 0;
+    let notInStrapi: number | null = null;
     try {
       await retryUnanswered(() => plugin().service('roles').syncAll());
       const owned = await readOwnership();
-      const users = await readList((paging) =>
-        retryUnanswered(async () => (await permit.api.users.list(paging)).data),
-      );
-      const existing = new Map(users.map((user) => [user.key, user]));
+      const { existing, isComplete } = await readPermitUsers(permit);
+      const unknown = new Set([...existing.keys()].filter((key) => USER_KEY.test(key)));
       const populate = ['role', ...owned.fields];
       for await (const page of rowPages(strapi.db.query(USER_UID), { populate })) {
         if ((await getClient()) !== permit) throw new ConnectionChangedError();
         total += page.length;
+        for (const { id } of page) unknown.delete(userKey(id));
         synced += await syncPage(permit, page, existing, owned);
+      }
+      if (isComplete) {
+        notInStrapi = unknown.size;
+        reportNotInStrapi([...unknown]);
+      } else {
+        strapi.log.warn(
+          '[permit-strapi] Could not check for users in Permit that are not in Strapi: the list ' +
+            'from Permit was incomplete. Run Sync All Users again.',
+        );
       }
     } catch (error) {
       total = await strapi.db.query(USER_UID).count({});
       logError(`Sync All Users stopped: ${describeError(error)}. It is safe to run it again.`);
     }
     debugLog(strapi, `[permit-strapi] Synced ${synced} of ${total} users`);
-    return { synced, failed: total - synced, total };
+    return { synced, failed: total - synced, total, notInStrapi };
   }
 
   return {
@@ -390,9 +435,11 @@ const usersService = ({ strapi }: { strapi: Strapi }) => {
      * Syncs all users and counts them. Users that Permit already has as they are cost no write,
      * so running it again is quick. A call during a run gets the result of that run.
      *
+     * Users that only Permit has are counted and logged, and stay in Permit.
+     *
      * @throws When the plugin is not connected to Permit.
      */
-    async syncAllUsers(): Promise<SyncResult> {
+    async syncAllUsers(): Promise<UserSyncResult> {
       runningSync ??= syncAll().finally(() => {
         runningSync = undefined;
       });

@@ -100,6 +100,7 @@ const titles = ({ body }) => body.data.map(({ title }) => title).toSorted();
 const statusOf = async (...request) => (await rest(...request)).status;
 
 const synced = (total) => ({ synced: total, failed: 0, total });
+const syncedUsers = (total, notInStrapi = 0) => ({ ...synced(total), notInStrapi });
 
 function assignOwner(name, instance) {
   const role = { user: keyOf(name), role: 'owner', tenant: 'default' };
@@ -122,7 +123,7 @@ const setup = (connection) => ({
   },
 
   'the settings are saved, and the policy can use them': async () => {
-    await settings('POST', '/user-attribute-mappings', { mappings: ['region', 'company'] });
+    await settings('POST', '/user-attribute-mappings', { mappings: ['region', 'company', 'team'] });
     const mappings = { [ARTICLE]: ['region', 'company', 'editors'], [PAGE]: ['region'] };
     await settings('POST', '/resource-attribute-mappings', { mappings });
     const config = {};
@@ -136,9 +137,9 @@ const setup = (connection) => ({
   },
 
   'syncs count users and documents, and keep instance roles': async () => {
-    assert.deepEqual(await settings('POST', '/sync-users'), synced(4));
+    assert.deepEqual(await settings('POST', '/sync-users'), syncedUsers(4));
     await assignOwner('mia', `work_project:${rows.Apollo.documentId}`);
-    assert.deepEqual(await settings('POST', '/sync-users'), synced(4));
+    assert.deepEqual(await settings('POST', '/sync-users'), syncedUsers(4));
     assert.deepEqual(await settings('POST', `/sync-instances/${PROJECT}`), synced(2));
     assert.deepEqual(await settings('POST', `/sync-instances/${ARTICLE}`), synced(4));
     assert.deepEqual(await settings('POST', `/sync-instances/${PAGE}`), synced(2));
@@ -284,6 +285,15 @@ const SCENARIOS = {
     assert.equal(await has(`/users/${user}`), false);
   },
 
+  'a sync reports users that only Permit has, and leaves them there': async () => {
+    const key = 'strapi-999999';
+    await must('POST', '/users', { key, email: 'gone@example.com' });
+    assert.deepEqual(await settings('POST', '/sync-users'), syncedUsers(4, 1));
+    assert.equal(await has(`/users/${key}`), true);
+    await must('DELETE', `/users/${key}`);
+    assert.deepEqual(await settings('POST', '/sync-users'), syncedUsers(4));
+  },
+
   'the settings need an admin with the permission': async () => {
     const statuses = { nobody: 401, sam: 401, author: 403, admin: 200 };
     for (const [who, status] of Object.entries(statuses)) {
@@ -305,6 +315,17 @@ const SCENARIOS = {
 const restarted = (app) => ({
   'the start creates a resource that is missing in Permit': async () => {
     assert.equal(await has('/resources/work_task'), true);
+  },
+
+  'a sync clears a selected field that the user no longer has': async () => {
+    const user = keyOf('pat');
+    const { attributes } = await must('GET', `/users/${user}`);
+    assert.equal(attributes.team, 'blue');
+    await must('PATCH', `/users/${user}`, { attributes: { ...attributes, clearance: 'high' } });
+    assert.deepEqual(await settings('POST', '/sync-users'), syncedUsers(4));
+    const { team: _team, ...others } = attributes;
+    const kept = { ...others, clearance: 'high' };
+    assert.deepEqual((await must('GET', `/users/${user}`)).attributes, kept);
   },
 
   'config/plugins, the stored settings and another prefix are used': async () => {
@@ -348,6 +369,8 @@ export async function runScenarios(app, connection, signal) {
   if (failed > 0) return failed;
   await runAll(REQUESTS.map((row) => decides(row)));
   await runAll(RELATED.map((row) => leavesOut(row)));
+  // For the restart, which removes this field. The last scenario before it disconnects.
+  await changeUser('pat', 'partner', { team: 'blue' });
   await runAll(Object.entries(SCENARIOS));
 
   await must('DELETE', '/resources/work_task');

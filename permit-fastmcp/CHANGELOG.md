@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 (2026-12-22)
+
+The package moved to
+[permitio/integrations](https://github.com/permitio/integrations/tree/main/permit-fastmcp), and
+its links point there. The code is the same as in 0.2.0.
+
 ## 0.2.0 (2026-12-22)
 
 Released from [permitio/examples](https://github.com/permitio/examples/tree/permit-fastmcp-v0.2.0/fastmcp-middleware).

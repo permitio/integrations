@@ -52,6 +52,10 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    ignore:
+      # The Node types change majors by hand, with the Node.js versions the package supports.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     groups:
       # The linters, formatter, type checker and test runner, kept in step.
       permit-prisma-tooling:
@@ -76,6 +80,10 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    ignore:
+      # The Node types change majors by hand, with the Node.js versions the package supports.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     groups:
       development-dependencies:
         dependency-type: development
@@ -92,6 +100,10 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    ignore:
+      # 0.4.2 breaks langchain-classic's self-query translators (see pyproject.toml).
+      - dependency-name: langchain-community
+        versions: ['0.4.2']
     groups:
       runtime-dependencies:
         dependency-type: production
@@ -182,6 +194,10 @@ updates:
     cooldown:
       default-days: 7
       semver-major-days: 14
+    ignore:
+      # The Node types change majors by hand, with the Node.js versions the package supports.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     groups:
       runtime-dependencies:
         dependency-type: production

@@ -89,8 +89,8 @@ specific instance whose relationships Permit should evaluate. Keep the type in *
 - Both lookups have an **Enable ABAC** switch to request attribute-aware results from the PDP.
   The authorized-users lookup reads attributes from its JSON field, independently of `body`.
 
-The node keeps the PDP's object fields intact. A top-level array of objects produces one n8n
-item per object, each linked to its original input. An empty array produces no items. Nested
+The node keeps the PDP's object fields intact. In a lookup, a top-level array of objects produces
+one n8n item per object, each linked to its original input, and an empty array produces none. Nested
 results, such as a map of users, stay together. Inspect that map before routing an approval.
 
 By default an item error stops execution. If you enable continuation on error, a failed
@@ -104,6 +104,7 @@ the HTTP status if there was one, and no other details from the response:
 | `failed with status 401` or `403` | The API key is wrong or belongs to another environment |
 | `failed with status 404`, or a 3xx status | The PDP URL is wrong or redirects |
 | `failed without an HTTP status` | The n8n worker can't reach the PDP |
+| `returned an unexpected response` | The PDP URL isn't a Permit PDP. A **Check** answer must have `allow` as `true` or `false` |
 
 To tell a failed check from a denied one, look for `error`, or set **On Error** to **Continue (using
 error output)** to send failed items to their own branch. Items on that branch have no `allow` field.

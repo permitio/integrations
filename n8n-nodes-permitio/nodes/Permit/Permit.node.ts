@@ -258,7 +258,7 @@ export class Permit implements INodeType {
       try {
         const request = requestForItem(this, index, item.json);
         const result = await sendRequest(this, index, { ...request, baseURL });
-        for (const json of responseItems(this, index, result)) {
+        for (const json of responseItems(this, index, request.url, result)) {
           output.push({ json, pairedItem: { item: index } });
         }
       } catch (error) {

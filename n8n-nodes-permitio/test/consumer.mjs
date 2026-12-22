@@ -103,7 +103,7 @@ async function verifyFailures(node, NodeOperationError) {
   const cases = [
     [/failed with status 401\./u, rejected('401')],
     [/failed without an HTTP status\./u, rejected('ECONNREFUSED')],
-    [/unexpected response format/u, () => 'private'],
+    [/unexpected response\./u, () => ({ status: 'private' })],
     [/Could not read the field "operation"/u, undefined, { getNodeParameter: rejected() }],
     [/Turn off Enable ABAC/u, undefined, tool],
   ];

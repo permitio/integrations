@@ -22,6 +22,8 @@ requests are the same. Before you update, check these points:
   If a workflow uses one of them, change it to `{{ $json.allow === true }}`. If it finds failed
   checks by a missing `allow`, look for `error` instead. **Continue (using error output)** still gives
   only `error`, and so do the two lookups, which have no `allow` field.
+- **Check answers.** A **Check** response whose `allow` isn't `true` or `false` is now a failed
+  check. In 0.2.3 the node passed it on unchanged. A Permit PDP always sends one of the two.
 - **Error text.** With **On Error** set to continue, a failed item used to carry the upstream error
   in its `error` field, such as `Authorization failed`. It is now a message with only the HTTP
   status, such as `Permit PDP request failed with status 401.`, so that request details can't reach
@@ -29,10 +31,10 @@ requests are the same. Before you update, check these points:
 - **PDP URL.** The credential's URL must be an HTTP or HTTPS address without a username, password,
   query string or fragment, and the node no longer follows redirects. If your URL redirects, for
   example from HTTP to HTTPS, enter the final URL.
-- **Response format.** If a PDP or a proxy in front of it returns an array, the node outputs one item
-  per object, and none for an empty array. Before, it returned the whole array as one item. A
-  response that isn't an object or an array of objects is now an error. The Permit PDP answers all
-  three operations with a single object, so its output doesn't change.
+- **Response format.** If a lookup gets an array, from a PDP or a proxy in front of it, the node
+  outputs one item per object, and none for an empty array. Before, it returned the whole array as
+  one item. A response that isn't an object or an array of objects is now an error. The Permit PDP
+  answers all three operations with a single object, so its output doesn't change.
 - **Resource Attributes (JSON)** must be a JSON object. Other JSON values are now an error.
 - **n8n and Node.js.** The node needs n8n 1.85 or later. The minimum Node.js version rose from 20.15
   to 20.19. CI runs the package with fake PDP answers in the official images of n8n 1.85, 1.123, 2.50

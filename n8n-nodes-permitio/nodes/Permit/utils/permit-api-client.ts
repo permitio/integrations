@@ -192,16 +192,20 @@ export async function sendRequest(
   }
 }
 
+/** The output items of a response. A check needs a decision, and a lookup may return a list. */
 export function responseItems(
   context: IExecuteFunctions,
   index: number,
+  url: PermitRequest['url'],
   value: unknown,
 ): IDataObject[] {
-  const rows: unknown[] = Array.isArray(value) ? value : [value];
-  if (!rows.every((row) => isObject(row))) {
+  const check = url === '/allowed';
+  const rows: unknown[] = Array.isArray(value) && !check ? value : [value];
+  const decided = isObject(value) && typeof value['allow'] === 'boolean';
+  if ((check && !decided) || !rows.every((row) => isObject(row))) {
     throw new NodeOperationError(
       context.getNode(),
-      'The Permit PDP returned an unexpected response format.',
+      'The PDP URL returned an unexpected response. Check that it is the address of a Permit PDP.',
       { itemIndex: index },
     );
   }

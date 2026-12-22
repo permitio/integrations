@@ -1,2 +1,47 @@
-# integrations
-Permit.io packages for frameworks and platforms: FastMCP, LangChain, Langflow, n8n, Prisma and Strapi.
+# Permit.io integrations
+
+Packages that add [Permit.io](https://www.permit.io) authorization to frameworks and platforms.
+Each package lives in its own folder, with its own README, version, changelog and releases.
+
+Looking for something else?
+
+- Runnable sample apps: [permitio/examples](https://github.com/permitio/examples)
+- SDKs for Node.js, Python, Go, Java, .NET and more:
+  [Permit.io SDKs](https://docs.permit.io/sdk/sdks-overview)
+
+## Development
+
+Install [prek](https://prek.j178.dev) and run `prek install` once. The root
+`.pre-commit-config.yaml` scans for secrets (gitleaks), checks spelling (typos, configured in
+`.typos.toml`) and lints workflows (actionlint, zizmor) and shell scripts (shellcheck, shfmt). A
+package's own `.pre-commit-config.yaml` adds its checks, which prek runs from inside its folder.
+
+In CI, `.github/workflows/repository.yaml` runs the secret scan, the spelling check and the workflow
+checks on every push and pull request, and `.github/workflows/<folder>.yaml` runs one package's
+checks when its folder or its workflow changes.
+
+## Adding a package
+
+1. Put it in a new top-level folder named after the package, without the npm scope, with a README, a
+   CHANGELOG, a LICENSE and a `RELEASING.md`.
+2. Add `.github/workflows/<folder>.yaml`, filtered to `<folder>/**` and the workflow file itself,
+   with every action pinned to a commit SHA.
+3. Add the folder's package ecosystem to `.github/dependabot.yml`, and list the package in this
+   README.
+4. Add `.github/workflows/<folder>-publish.yaml`, as described below.
+
+## Releasing
+
+Each package has its own publish workflow, `.github/workflows/<folder>-publish.yaml`, because npm
+and PyPI trust one workflow file per package. It runs on tags named `<package>-v<version>`, which
+`.github/scripts/check-release-tag.sh` checks. Publishing uses trusted publishing, so the repository
+holds no registry token, and waits for approval in the `npm` or `pypi` environment. Only repository
+admins can create tags. The steps are in each folder's `RELEASING.md`.
+
+API keys never go in the repository. gitleaks, with a rule for Permit API keys (`permit_key_…`) in
+`.gitleaks.toml`, checks every commit locally and in CI.
+
+## License
+
+MIT, unless a package's folder has a different license. See [LICENSE](LICENSE) and each folder's
+`LICENSE`.

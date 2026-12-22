@@ -3,6 +3,10 @@
 Packages that add [Permit.io](https://www.permit.io) authorization to frameworks and platforms.
 Each package lives in its own folder, with its own README, version, changelog and releases.
 
+| Package | What it adds Permit.io to | Registry |
+|---|---|---|
+| [permit-strapi](permit-strapi) | [Strapi](https://strapi.io) 5: what each signed-in user of the REST and GraphQL API may do with your content | [npm](https://www.npmjs.com/package/@permitio/permit-strapi) |
+
 Looking for something else?
 
 - Runnable sample apps: [permitio/examples](https://github.com/permitio/examples)

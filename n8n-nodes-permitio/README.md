@@ -9,9 +9,8 @@ people who can approve a request. The node sends each input item to your Permit
 
 ## Install and connect
 
-The code in this checkout targets Node.js 24.11 or later in the 24.x line and Node.js 26 or
-later. Use a compatible n8n host that supports community packages. For an earlier version,
-check its [release notes][changelog] and the package requirements for that version.
+The node needs n8n 1.85 or later on Node.js 20.19 or later. If you update from 0.2.3, read the
+[changelog][changelog] first.
 
 1. In an n8n instance that allows community packages, install
    `@permitio/n8n-nodes-permitio`. Use [n8n's installation guide][install] for your deployment.
@@ -95,8 +94,18 @@ item per object, each linked to its original input. An empty array produces no i
 results, such as a map of users, stay together. Inspect that map before routing an approval.
 
 By default an item error stops execution. If you enable continuation on error, a failed
-request produces an item with an `error` field. Route those items before processing results.
+request produces an item with an `error` field. Route those items before processing results. The
+message of a failed PDP request is always the same, without details from the PDP.
 Check the selected credential, network route and input types if a request fails.
+
+### Use it as an AI Agent tool
+
+You can connect the node to the **Tool** input of an n8n **AI Agent**, for example so that the agent
+can look up who may approve a request. Set **User** and **Tenant** from data your workflow has
+verified. If the model fills them in, a prompt can make it ask about another person.
+
+A tool result is only information for the model. To protect an action, check the permission with a
+**Permit** node and an **If** node in front of it, outside the agent.
 
 ## Run the project locally
 

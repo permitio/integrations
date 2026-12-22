@@ -35,6 +35,7 @@ function workflow(
     helpers: { httpRequestWithAuthentication: request },
   };
   return {
+    context,
     request,
     credentials,
     execute: () => new Permit().execute.call(context as unknown as IExecuteFunctions),
@@ -164,15 +165,40 @@ describe('Permit node', () => {
   });
 
   it('reports unsupported operations or invalid parameters without an HTTP request', async () => {
-    const { execute, request } = workflow([{ operation: 'missing' }, { operation: 12 }], {
-      continueOnFail: true,
-    });
+    const { execute, request } = workflow(
+      [{ operation: 'missing' }, { ...check, user: ['alice'] }],
+      {
+        continueOnFail: true,
+      },
+    );
     await expect(execute()).resolves.toEqual([
       [
         { json: { error: 'Choose a supported Permit operation.' }, pairedItem: { item: 0 } },
         { json: { error: 'Expected a text parameter.' }, pairedItem: { item: 1 } },
       ],
     ]);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('sends a number from an expression as text', async () => {
+    const { execute, request } = workflow([{ ...check, user: 42, resourceKey: 0 }]);
+    await execute();
+    expect(request.mock.calls[0]?.[1].body).toMatchObject({
+      user: { key: '42' },
+      resource: { key: '0' },
+    });
+  });
+
+  it('names the parameter problem when n8n cannot resolve an expression', async () => {
+    const { context, execute, request } = workflow([check]);
+    context.getNodeParameter = () => {
+      throw new Error('Referenced node is unexecuted');
+    };
+    await expect(execute()).rejects.toMatchObject({
+      name: 'NodeOperationError',
+      message: 'Referenced node is unexecuted',
+      context: { itemIndex: 0 },
+    });
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -211,6 +237,40 @@ describe('Permit node', () => {
     await expect(execute()).resolves.toEqual([[]]);
     expect(request).not.toHaveBeenCalled();
   });
+});
+
+it('keeps the operations, fields and defaults that workflows saved with 0.2.3 use', () => {
+  const { name, version, properties } = new Permit().description;
+  expect({ name, version }).toEqual({ name: 'permit', version: 1 });
+  expect(properties[0]?.options).toMatchObject([
+    { value: 'check' },
+    { value: 'getUserPermissions' },
+    { value: 'getAuthorizedUsers' },
+  ]);
+  expect(
+    properties.map((field) => [
+      field.displayOptions?.show?.['operation']?.[0],
+      field.name,
+      field.type,
+      field.default,
+    ]),
+  ).toEqual([
+    [undefined, 'operation', 'options', 'check'],
+    ['check', 'user', 'string', ''],
+    ['check', 'action', 'string', ''],
+    ['check', 'tenant', 'string', 'default'],
+    ['check', 'resource', 'string', ''],
+    ['check', 'enableAbacCheck', 'boolean', false],
+    ['check', 'resourceKey', 'string', ''],
+    ['getUserPermissions', 'userPermissionsUser', 'string', ''],
+    ['getUserPermissions', 'resourceTypes', 'string', ''],
+    ['getUserPermissions', 'enableAbac', 'boolean', false],
+    ['getAuthorizedUsers', 'authorizedUsersAction', 'string', ''],
+    ['getAuthorizedUsers', 'authorizedUsersResourceType', 'string', ''],
+    ['getAuthorizedUsers', 'authorizedUsersTenant', 'string', 'default'],
+    ['getAuthorizedUsers', 'resourceAttributes', 'json', '{}'],
+    ['getAuthorizedUsers', 'enableAbacUsers', 'boolean', false],
+  ]);
 });
 
 it('keeps saved credential fields and validates through an authenticated PDP request', () => {

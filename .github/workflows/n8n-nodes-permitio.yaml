@@ -100,6 +100,8 @@ jobs:
             (.components | length >= ($manifest[0].dependencies // {} | length)) and
             any(.dependencies[]; .ref == $node."bom-ref")
           ' candidate/sbom.cdx.json
+      - name: Run n8n's package scanner on the source and the build
+        run: pnpm scan
       - name: Check the package contents and record the digests
         id: candidate
         run: node scripts/npm-release.ts candidate
@@ -121,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: ['24.11.0', '24.24.0', '26.0.0', '26.15.0']
+        node: ['24.24.0', '26.15.0']
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -158,6 +160,55 @@ jobs:
         run: |
           printf '%s  %s\n' "$EXPECTED_SHA256" "$PERMIT_N8N_ARCHIVE" | sha256sum --check -
           pnpm test:consumer
+
+  # The tools above need a newer Node.js than n8n does, so these versions only run the archive.
+  older-node:
+    name: Packaged node (Node ${{ matrix.node }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Node.js of n8n 1.123, and of the 2.x versions from npm.
+        node: ['20.19.0', '22.16.0', '24.0.0']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js for the tools
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: n8n-nodes-permitio/.nvmrc
+          package-manager-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        env:
+          npm_config_ignore_scripts: 'true'
+        with:
+          package_json_file: n8n-nodes-permitio/package.json
+          run_install: false
+      - name: Install locked tools without lifecycle scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Setup the Node.js version to test
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Download the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: n8n-nodes-permitio/candidate
+      - name: Load the archive as an n8n community node
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+          PERMIT_N8N_ARCHIVE: candidate/node.tgz
+        run: |
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$PERMIT_N8N_ARCHIVE" | sha256sum --check -
+          node test/consumer.mjs
 
   review:
     name: Dependency review

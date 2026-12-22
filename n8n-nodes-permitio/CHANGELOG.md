@@ -4,16 +4,33 @@ Versions up to 0.2.3 were released from
 [permitio/n8n-nodes-permitio](https://github.com/permitio/n8n-nodes-permitio/releases). Later
 versions are released from [permitio/integrations](https://github.com/permitio/integrations/releases).
 
-## Unreleased
+## 0.3.0 (2026-12-22)
 
-- Requires Node.js 24.11 or later in the 24.x line, or Node.js 26 or later. Earlier versions
-  required Node.js 20.15.
-- The PDP URL must be an HTTP or HTTPS address without credentials, a query string or a fragment.
-  Requests to the PDP no longer follow redirects.
-- A failed PDP request returns a fixed message instead of the upstream error.
-- When the PDP returns an array of objects, the node outputs one item per object.
-- The credential's API key and PDP URL are required, and **Resource Types** is optional.
-- The source code moved to
+Saved workflows and credentials from 0.2.3 keep working. The operations, fields, credential and PDP
+requests are the same. Before you update, check these points:
+
+- **Error text.** With **On Error** set to continue, a failed item used to carry the upstream error
+  in its `error` field, such as `Authorization failed`. It is now a fixed message, so that request
+  details can't reach later nodes. If a workflow compares the text, check whether `error` exists
+  instead.
+- **PDP URL.** The credential's URL must be an HTTP or HTTPS address without a username, password,
+  query string or fragment, and the node no longer follows redirects. If your URL redirects, for
+  example from HTTP to HTTPS, enter the final URL.
+- **Response format.** If a PDP or a proxy in front of it returns an array, the node outputs one item
+  per object, and none for an empty array. Before, it returned the whole array as one item. A
+  response that isn't an object or an array of objects is now an error. The Permit PDP answers all
+  three operations with a single object, so its output doesn't change.
+- **Resource Attributes (JSON)** must be a JSON object. Other JSON values are now an error.
+- **n8n and Node.js.** The node needs n8n 1.85 or later on Node.js 20.19 or later. It is tested with
+  n8n 1.123, 2.50 and 3.6.
+
+Also in this version:
+
+- An n8n AI Agent can use the node as a tool. See the [README](README.md#use-it-as-an-ai-agent-tool).
+- The credential has an icon. Its **API Key** and **PDP URL** are marked as required, and **Resource
+  Types** no longer is.
+- An error in a field's expression shows n8n's own message.
+- The package is published from GitHub Actions with a provenance statement, and its source moved to
   [permitio/integrations](https://github.com/permitio/integrations/tree/main/n8n-nodes-permitio).
 
 ## [0.2.3](https://github.com/permitio/n8n-nodes-permitio/releases/tag/0.2.3)

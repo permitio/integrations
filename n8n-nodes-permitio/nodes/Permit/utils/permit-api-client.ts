@@ -1,14 +1,17 @@
-import type { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
+import {
+  type IDataObject,
+  type IExecuteFunctions,
+  type IHttpRequestOptions,
+  NodeOperationError,
+} from 'n8n-workflow';
 
-export class PermitInputError extends Error {
-  override name = 'PermitInputError';
-}
+type PermitRequest = Pick<IHttpRequestOptions, 'url' | 'body'>;
 
 function isObject(value: unknown): value is IDataObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function attributes(value: unknown): IDataObject {
+function attributes(context: IExecuteFunctions, index: number, value: unknown): IDataObject {
   if (value === undefined) return {};
   if (isObject(value)) return value;
   if (typeof value === 'string') {
@@ -17,16 +20,22 @@ function attributes(value: unknown): IDataObject {
       if (isObject(parsed)) return parsed;
     } catch {
       // JSON parser messages may include user data.
-      throw new PermitInputError('Resource attributes must be valid JSON.');
+      throw new NodeOperationError(context.getNode(), 'Resource attributes must be valid JSON.', {
+        itemIndex: index,
+      });
     }
   }
-  throw new PermitInputError('Resource attributes must be a JSON object.');
+  throw new NodeOperationError(context.getNode(), 'Resource attributes must be a JSON object.', {
+    itemIndex: index,
+  });
 }
 
-export function validatePdpUrl(value: unknown): string {
+export function validatePdpUrl(context: IExecuteFunctions, value: unknown): string {
   const message =
     'Set the Permit PDP URL to an HTTP or HTTPS address without embedded credentials.';
-  if (typeof value !== 'string' || !URL.canParse(value)) throw new PermitInputError(message);
+  if (typeof value !== 'string' || !URL.canParse(value)) {
+    throw new NodeOperationError(context.getNode(), message);
+  }
   const url = new URL(value);
   if (
     !['http:', 'https:'].includes(url.protocol) ||
@@ -35,7 +44,7 @@ export function validatePdpUrl(value: unknown): string {
     url.search ||
     url.hash
   ) {
-    throw new PermitInputError(message);
+    throw new NodeOperationError(context.getNode(), message);
   }
   return value.trim();
 }
@@ -44,18 +53,22 @@ export function requestForItem(
   context: IExecuteFunctions,
   index: number,
   input: IDataObject,
-): Pick<IHttpRequestOptions, 'url' | 'body'> {
+): PermitRequest {
   function text(name: string): string {
     const value = context.getNodeParameter(name, index, '');
-    if (typeof value !== 'string') throw new PermitInputError('Expected a text parameter.');
-    return value;
+    // An expression such as {{ $json.id }} can resolve to a number. The PDP expects text.
+    if (typeof value === 'number') return String(value);
+    if (typeof value === 'string') return value;
+    throw new NodeOperationError(context.getNode(), 'Expected a text parameter.', {
+      itemIndex: index,
+    });
   }
   const operation = text('operation');
   switch (operation) {
     case 'check': {
       const key = text('resourceKey');
       const values = context.getNodeParameter('enableAbacCheck', index, false)
-        ? attributes(input['body'])
+        ? attributes(context, index, input['body'])
         : {};
       return {
         url: '/allowed',
@@ -87,7 +100,11 @@ export function requestForItem(
       };
     }
     case 'getAuthorizedUsers': {
-      const values = attributes(context.getNodeParameter('resourceAttributes', index, '{}'));
+      const values = attributes(
+        context,
+        index,
+        context.getNodeParameter('resourceAttributes', index, '{}'),
+      );
       const abac = context.getNodeParameter('enableAbacUsers', index, false);
       return {
         url: '/authorized_users',
@@ -103,15 +120,48 @@ export function requestForItem(
       };
     }
     default: {
-      throw new PermitInputError('Choose a supported Permit operation.');
+      throw new NodeOperationError(context.getNode(), 'Choose a supported Permit operation.', {
+        itemIndex: index,
+      });
     }
   }
 }
 
-export function responseItems(value: unknown): IDataObject[] {
+/** Send one request with the credential's API key. */
+export async function sendRequest(
+  context: IExecuteFunctions,
+  index: number,
+  request: PermitRequest & Pick<IHttpRequestOptions, 'baseURL'>,
+): Promise<unknown> {
+  try {
+    return await context.helpers.httpRequestWithAuthentication.call(context, 'permitApi', {
+      ...request,
+      method: 'POST',
+      json: true,
+      disableFollowRedirect: true,
+    });
+  } catch {
+    // Upstream exceptions may contain the Authorization header or a request body.
+    throw new NodeOperationError(
+      context.getNode(),
+      'Permit PDP request failed. Check the PDP URL, API key and network connection.',
+      { itemIndex: index },
+    );
+  }
+}
+
+export function responseItems(
+  context: IExecuteFunctions,
+  index: number,
+  value: unknown,
+): IDataObject[] {
   const rows: unknown[] = Array.isArray(value) ? value : [value];
   if (!rows.every((row) => isObject(row))) {
-    throw new PermitInputError('The Permit PDP returned an unexpected response format.');
+    throw new NodeOperationError(
+      context.getNode(),
+      'The Permit PDP returned an unexpected response format.',
+      { itemIndex: index },
+    );
   }
   return rows;
 }

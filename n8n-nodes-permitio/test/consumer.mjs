@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 
 const packageName = '@permitio/n8n-nodes-permitio';
 const expectedFiles = [
@@ -33,6 +33,14 @@ function unpack(fixture) {
   }
 }
 
+// The n8n loader resolves an icon path from the file that names it.
+function verifyIcon(file, icon) {
+  for (const path of [icon.light, icon.dark]) {
+    const target = posix.join('package', posix.dirname(file), path.replace('file:', ''));
+    assert.ok(expectedFiles.includes(target), `Missing icon ${target}`);
+  }
+}
+
 async function verifyPackage(fixture) {
   const load = createRequire(join(fixture, 'consumer.cjs'));
   const { n8n } = load(`${packageName}/package.json`);
@@ -49,7 +57,9 @@ async function verifyPackage(fixture) {
   assert.equal(node.description.name, 'permit');
   assert.equal(node.description.version, 1);
   assert.equal(node.description.credentials[0].name, credential.name);
-  assert.deepEqual(Object.values(node.description.icon), ['file:permit.svg', 'file:permit.svg']);
+  verifyIcon(n8n.nodes[0], node.description.icon);
+  verifyIcon(n8n.credentials[0], credential.icon);
+  assert.deepEqual([node.description.inputs, node.description.outputs], [['main'], ['main']]);
 
   const { Expression } = load('n8n-workflow');
   const expression = new Expression({});

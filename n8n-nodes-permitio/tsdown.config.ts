@@ -7,7 +7,7 @@ const config: UserConfig = {
     'nodes/Permit/Permit.node': 'nodes/Permit/Permit.node.ts',
   },
   platform: 'node',
-  target: 'node22',
+  target: 'node20',
   format: 'cjs',
   dts: true,
   // The n8n loader discovers CommonJS classes by the .node.js and .credentials.js suffixes.

@@ -12,7 +12,8 @@ creates a GitHub release.
 1. In a pull request, set `version` in `package.json`. In [CHANGELOG.md](CHANGELOG.md), rename
    "Unreleased" to the version and give it the release date. A version ending in `-alpha.N`,
    `-beta.N` or `-rc.N` goes to that npm dist-tag instead of `latest`.
-2. Run n8n's scanner on the build and fix every error, or n8n won't verify the version:
+2. CI runs n8n's package scanner on the build. n8n verifies a version only if it passes the current
+   scanner, so also run the newest one:
 
    ```sh
    cd n8n-nodes-permitio

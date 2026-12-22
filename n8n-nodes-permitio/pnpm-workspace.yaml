@@ -12,6 +12,12 @@ permissions:
 overrides:
   zod@3.25.76: 4.6.7
   semver@7.7.3: 7.8.6
+  # n8n's package scanner pins affected releases of these. It only runs in development and CI.
+  css-what@7.0.0: 8.1.0
+  minimatch@10.2.6: 11.0.13
+  tmp@0.2.4: 0.2.7
+  # The Node types follow the oldest Node.js a supported n8n runs on, which is older than Vitest's.
+  'vitest>@types/node:peer': '>=20'
 # Use Zod 4's IPv4 and IPv6 checks in the test host until n8n upgrades.
 patchedDependencies:
   n8n-workflow@3.6.1: patches/n8n-workflow.patch

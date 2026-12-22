@@ -1,5 +1,6 @@
 import type {
   IAuthenticateGeneric,
+  Icon,
   ICredentialTestRequest,
   ICredentialType,
   INodeProperties,
@@ -8,6 +9,10 @@ import type {
 export class PermitApi implements ICredentialType {
   name = 'permitApi';
   displayName = 'Permit API';
+  icon: Icon = {
+    light: 'file:../nodes/Permit/permit.svg',
+    dark: 'file:../nodes/Permit/permit.svg',
+  };
   documentationUrl = 'https://docs.permit.io/';
   properties: INodeProperties[] = [
     {

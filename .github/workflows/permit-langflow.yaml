@@ -297,3 +297,6 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: never
+          # The orjson advisories of this severity that scripts/audit-deps.sh ignores, for the same
+          # reason: no fixed release. Remove them here and there together.
+          allow-ghsas: GHSA-x24x-6cph-g679, GHSA-gxwc-9pfr-x84p, GHSA-8w9h-qcf8-jg86

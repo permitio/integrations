@@ -4,8 +4,9 @@
 
 ### What changes for existing flows
 
-A saved flow keeps the code of its components: open it in Langflow and click **Update** on its
-Permit components to get these changes.
+A saved flow keeps the code of its components. Until you open it in Langflow and click **Update** on
+its Permit components, it still runs the steps connected directly to **Allowed** for a denied user,
+with an empty text.
 [Upgrading from 0.2.1](https://github.com/permitio/integrations/tree/main/permit-langflow#upgrading-from-021)
 says what to check.
 
@@ -18,6 +19,9 @@ says what to check.
 - Data Protection outputs `no allowed IDs` instead of an empty text when the PDP allows none, so
   that a filter further down does not let every record through.
 - JWT Validator rejects a token whose `sub` claim is empty.
+
+Not changed: Langflow answers a frozen Permissions Check, or a frozen component before it, from its
+cache, so a denied user can get the last user's "allowed". Do not freeze them.
 
 ### Requirements
 

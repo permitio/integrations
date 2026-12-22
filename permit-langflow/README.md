@@ -106,6 +106,8 @@ that connects only **Allowed**.
   coming from **Allowed** runs for every user too, so put a step that only an allowed user may
   start behind the If-Else's **True** output.
 
+A component connected to both **Allowed** and **Denied** runs for every user.
+
 Do not freeze Permissions Check, or a component before it. Langflow answers a frozen component from
 its cache: the PDP is not asked, the next user gets the last user's result, and no branch stops.
 
@@ -122,7 +124,10 @@ its cache: the PDP is not asked, the next user gets the last user's result, and 
 
 Output **Allowed IDs** (`allowed_ids`): the keys the user may do the action on, comma-separated, or
 `no allowed IDs` when there are none. It is never empty, because a filter can take an empty value
-for "no filter". No Permit key has a space, so that text matches no record.
+for "no filter". No Permit key has a space, so a filter that uses `equals`, `contains`, `starts with`
+or `ends with` lets no record through on that text. One that uses `not equals` or `not contains` lets
+every record through, so do not enforce the permission with those.
+
 With Filter IDs it checks those keys in one `permit.bulk_check()`, which evaluates every kind of
 rule. Without, it lists the instances from `permit.get_user_permissions()`, which only covers what
 the user's roles reach (RBAC and ReBAC): an ABAC policy needs Filter IDs.
@@ -132,9 +137,10 @@ the user's roles reach (RBAC and ReBAC): an ABAC policy needs Filter IDs.
 0.2.2 needs Langflow (`lfx`) 1.13.4 or later. Older releases cap pypdf below its fixed version.
 
 A saved flow keeps the code of its components, so installing 0.2.2 does not change the flows you
-have. Open each flow in Langflow and click **Update** on its Permit components (or **Update All**),
-which keeps their values and connections. For a flow file that you deploy, export the updated flow
-again.
+have. A flow that you do not update still runs the steps connected directly to **Allowed** for a
+denied user, with an empty text. Open each flow in Langflow and click **Update** on its Permit
+components (or **Update All**), which keeps their values and connections. For a flow file that you
+deploy, export the updated flow again.
 
 Then check the flow:
 

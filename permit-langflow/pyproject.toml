@@ -200,9 +200,9 @@ possibly-unresolved-reference = "error"
 redundant-cast = "error"
 unused-ignore-comment = "error"
 
-# Langflow's Message takes `text` through a model validator, which ty does not see.
+# Langflow's Message and Data take `text` through a model validator, which ty does not see.
 [[tool.ty.overrides]]
-include = ["src/permit_langflow/components/**"]
+include = ["src/permit_langflow/components/**", "tests/flow_step.py"]
 
 [tool.ty.overrides.rules]
 pydantic-discarded-extra-argument = "ignore"

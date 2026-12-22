@@ -1,6 +1,6 @@
 import json
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -9,6 +9,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from jwt.algorithms import RSAAlgorithm
+from lfx.services.manager import get_service_manager
 
 KEY_ID = "test-key"
 
@@ -26,6 +27,13 @@ class JwksServer:
 
     url: str
     jwks: dict[str, Any]
+
+
+@pytest.fixture(scope="session", autouse=True)
+async def langflow_services() -> AsyncIterator[None]:
+    """Close what the graphs of the flow tests open, such as Langflow's event database."""
+    yield
+    await get_service_manager().teardown()
 
 
 @pytest.fixture(scope="session")

@@ -1,0 +1,37 @@
+{
+  "name": "permit-prisma-examples",
+  "private": true,
+  "description": "Runnable examples of @permitio/permit-prisma with Prisma 7 and PostgreSQL.",
+  "type": "module",
+  "imports": {
+    "#generated/*": "./generated/*",
+    "#lib/*": "./lib/*"
+  },
+  "scripts": {
+    "generate": "prisma generate",
+    "db:push": "prisma db push",
+    "seed": "node seed.ts",
+    "rbac": "node rbac-documents.ts",
+    "abac": "node abac-medical-records.ts",
+    "rebac": "node rebac-data-filtering.ts",
+    "field-masking": "node field-masking-orders.ts",
+    "typecheck": "prisma generate && tsc --noEmit"
+  },
+  "dependencies": {
+    "@permitio/permit-prisma": "file:..",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "prisma": "7.10.1",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.25.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

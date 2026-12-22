@@ -5,6 +5,7 @@ Each package lives in its own folder, with its own README, version, changelog an
 
 | Package | What it adds Permit.io to | Registry |
 |---|---|---|
+| [langchain-permit](langchain-permit) | [LangChain](https://www.langchain.com) agents and RAG: JWT validation and permission check tools, and a retriever that returns only permitted documents | [PyPI](https://pypi.org/project/langchain-permit/) |
 | [permit-fastmcp](permit-fastmcp) | [FastMCP](https://gofastmcp.com) servers: which tools, resources and prompts each user may use | [PyPI](https://pypi.org/project/permit-fastmcp/) |
 
 Looking for something else?

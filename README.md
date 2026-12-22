@@ -26,10 +26,10 @@ Install [prek](https://prek.j178.dev) and run `prek install` once. The root
 package's own `.pre-commit-config.yaml` adds its checks, which prek runs from inside its folder.
 
 In CI, `.github/workflows/repository.yaml` runs on every pull request and every push to `main`: the
-secret scan, the spelling check, the workflow checks, and osv-scanner on every lockfile. To ignore an
-advisory that has no fix yet, add it to an `osv-scanner.toml` next to the lockfile, with a reason and
-an end date. `.github/workflows/<folder>.yaml` runs one package's checks when its folder or its
-workflow changes.
+secret scan, the spelling check, the workflow checks, and osv-scanner on every lockfile. osv-scanner
+also runs every Monday. To ignore an advisory that has no fix yet, add it to an `osv-scanner.toml`
+next to the lockfile, with a reason and an end date. `.github/workflows/<folder>.yaml` runs one
+package's checks when its folder or its workflow changes.
 
 ## Adding a package
 

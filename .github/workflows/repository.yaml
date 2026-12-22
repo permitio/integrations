@@ -1,11 +1,14 @@
 name: Repository checks
 
 # Runs for every change: a secret can land in any package, a new advisory can affect any lockfile,
-# and these checks take seconds.
+# and these checks take seconds. The weekly run only scans the dependencies, to find advisories
+# published while nothing changes here.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 6 * * 1' # Mondays at 06:23 UTC
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -21,6 +24,7 @@ defaults:
 jobs:
   workflows:
     name: Workflow checks
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -48,6 +52,7 @@ jobs:
 
   typos:
     name: Spelling
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -96,6 +101,7 @@ jobs:
 
   secrets:
     name: Secret scan
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

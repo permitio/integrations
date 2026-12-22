@@ -67,7 +67,7 @@ describe('syncUser', () => {
       region: 'eu',
       strapiId: 1,
       clearance: 'high',
-      // What 1.0.1 could send.
+      // Attributes from older versions.
       password: 'hash',
       resetPasswordToken: 'token',
       role: { id: 1, name: 'Editor' },

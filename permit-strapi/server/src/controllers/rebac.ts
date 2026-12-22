@@ -13,7 +13,7 @@ function parseRebac(value: unknown): RebacSettings | null {
   if (typeof enabled !== 'boolean' || typeof creatorRole !== 'string') return null;
   if (assignCreatorRole === undefined) return { enabled, creatorRole };
   if (typeof assignCreatorRole !== 'boolean') return null;
-  // The role only has to be usable when it is used. Version 1.0.1 stored any text.
+  // The role only has to be usable when it is used. Stored settings can have any text.
   if (enabled && assignCreatorRole && !isPermitKey(creatorRole)) return null;
   return { enabled, creatorRole, assignCreatorRole };
 }

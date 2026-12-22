@@ -178,7 +178,7 @@ const usersService = ({ strapi }: { strapi: Strapi }) => {
 
   /**
    * Every attribute a user field can have in Permit, mapped now or not. So the value of a field that
-   * is no longer mapped goes away, and so do the private fields that 1.0.1 could send.
+   * is no longer mapped goes away, and so do attributes from older versions.
    *
    * @param former - Fields that were mapped before. The schema may no longer have them.
    */

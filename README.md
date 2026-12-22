@@ -6,6 +6,7 @@ Each package lives in its own folder, with its own README, version, changelog an
 | Package | What it adds Permit.io to | Registry |
 |---|---|---|
 | [permit-fastmcp](permit-fastmcp) | [FastMCP](https://gofastmcp.com) servers: which tools, resources and prompts each user may use | [PyPI](https://pypi.org/project/permit-fastmcp/) |
+| [permit-prisma](permit-prisma) (Apache-2.0) | [Prisma](https://www.prisma.io) ORM: permission checks, data filtering and field masking on Prisma Client queries | [npm](https://www.npmjs.com/package/@permitio/permit-prisma) |
 
 Looking for something else?
 

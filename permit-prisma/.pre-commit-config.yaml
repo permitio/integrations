@@ -1,0 +1,38 @@
+# prek runs these hooks from this folder, on this folder's files. The repository-wide hooks
+# (secrets, spelling, workflows, shell scripts) live in the root .pre-commit-config.yaml.
+# `language: system` runs a command from the environment prek was started in, so `npm ci` comes first.
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
+    hooks:
+      - id: check-added-large-files
+      - id: check-case-conflict
+      - id: check-json
+        # JSON with comments, which oxlint and TypeScript read.
+        exclude: ^(\.oxlintrc\.json|tsconfig(\.[a-z]+)?\.json)$
+      - id: check-merge-conflict
+      - id: check-yaml
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        exclude: \.md$
+
+  # oxlint, oxfmt and TypeScript run from node_modules, so the versions in package-lock.json are the
+  # only ones there are.
+  - repo: local
+    hooks:
+      - id: oxlint
+        name: oxlint
+        entry: npx --no-install oxlint --deny-warnings
+        language: system
+        types_or: [javascript, ts]
+      - id: oxfmt
+        name: oxfmt
+        entry: npx --no-install oxfmt --check --no-error-on-unmatched-pattern
+        language: system
+        types_or: [javascript, ts, json, yaml, markdown]
+      - id: typecheck
+        name: tsc
+        entry: npm run --silent typecheck
+        language: system
+        pass_filenames: false
+        types_or: [ts, json]

@@ -40,3 +40,31 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  - package-ecosystem: npm
+    # `increase` raises the floor of the runtime dependencies instead of widening their ranges.
+    versioning-strategy: increase
+    # The package, and example/ with its own lockfile.
+    directories:
+      - /permit-prisma
+      - /permit-prisma/example
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      # The linters, formatter, type checker and test runner, kept in step.
+      permit-prisma-tooling:
+        patterns:
+          - oxfmt
+          - oxlint
+          - typescript
+          - vitest
+          - '@vitest/*'
+          - '@types/node'
+      permit-prisma-minor-and-patch:
+        update-types: [minor, patch]
+      permit-prisma-security:
+        applies-to: security-updates
+        patterns:
+          - '*'

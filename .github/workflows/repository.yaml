@@ -1,10 +1,15 @@
 name: Repository checks
 
-# Runs for every change: a secret can land in any package, and these checks take seconds.
+# Runs for every change: a secret can land in any package, a new advisory can affect any lockfile,
+# and these checks take seconds. The weekly run only scans the dependencies, to find advisories
+# published while nothing changes here, and reports a failure to Slack.
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: '23 6 * * 1' # Mondays at 06:23 UTC
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -20,6 +25,7 @@ defaults:
 jobs:
   workflows:
     name: Workflow checks
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -47,6 +53,7 @@ jobs:
 
   typos:
     name: Spelling
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -67,8 +74,81 @@ jobs:
       - name: Check spelling with .typos.toml
         run: '"$RUNNER_TEMP/typos" --format brief .'
 
+  # Next to each package's own audit, because OSV can list an advisory before `pnpm audit` does.
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # permit-prisma.yaml pins the same version. Dependabot updates neither.
+      - name: Install verified osv-scanner binary
+        run: |
+          osv_url=https://github.com/google/osv-scanner/releases/download/v2.7.1
+          curl --fail --silent --show-error --location --max-time 120 \
+            "$osv_url/osv-scanner_linux_amd64" \
+            --output "$RUNNER_TEMP/osv-scanner"
+          printf '%s  %s\n' \
+            'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' \
+            "$RUNNER_TEMP/osv-scanner" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      # Also fails when a lockfile can't be read. An osv-scanner.toml next to a lockfile lists the
+      # advisories to ignore in it.
+      - name: Scan every lockfile for known vulnerabilities
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --recursive .'
+
+  # A scheduled run has no pull request to show its result on. A separate job, so that it also
+  # reports a scan that timed out, and the webhook never reaches the job that runs the scanner.
+  notify:
+    name: Report a failed weekly scan
+    needs: dependencies
+    if: always() && github.event_name == 'schedule' && needs.dependencies.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Post to Slack
+        env:
+          WEBHOOK: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
+          SECRET_NAME: PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL
+          CHECK_NAME: Dependency scan
+          RESULT: ${{ needs.dependencies.result }}
+        run: |
+          # read drops a line break that was saved with the secret.
+          read -r webhook <<<"$WEBHOOK"
+          if [[ -z $webhook ]]; then
+            echo "::error title=Slack not configured::$SECRET_NAME is not set, so nobody was told that the weekly scan failed."
+            exit 1
+          fi
+          if [[ ! $webhook =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9_/-]+$ ]]; then
+            echo "::error title=Slack post failed::$SECRET_NAME is not an https://hooks.slack.com/services/ URL."
+            exit 1
+          fi
+          jq --null-input \
+            --arg title ":rotating_light: $CHECK_NAME failed in $GITHUB_REPOSITORY" \
+            --arg detail "The weekly run found a vulnerable dependency or could not finish. Job result: $RESULT." \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{
+              text: $title,
+              blocks: [
+                {type: "header", text: {type: "plain_text", text: $title, emoji: true}},
+                {type: "section", text: {type: "mrkdwn", text: "\($detail) <\($run)|View the run>"}}
+              ]
+            }' >"$RUNNER_TEMP/slack.json"
+          # curl reads the URL from a pipe, because other processes can read its command line.
+          if ! curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+            --header 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/slack.json" \
+            --config <(printf 'url = "%s"\n' "$webhook") --output /dev/null; then
+            echo "::error title=Slack post failed::Slack did not accept the message. Check $SECRET_NAME."
+            exit 1
+          fi
+
   secrets:
     name: Secret scan
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

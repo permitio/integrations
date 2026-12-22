@@ -1,0 +1,30 @@
+# The advisories osv-scanner ignores in this folder's uv.lock. The "Dependency scan" job of
+# .github/workflows/repository.yaml runs it. scripts/audit-deps.sh ignores the same advisories:
+# change both together.
+# None has a fixed release, and lfx requires both packages. After effectiveUntil the job fails
+# again: update the package if there is a fix by then, or set a new date.
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4403"
+effectiveUntil = 2027-01-21
+reason = "orjson: no fixed release, 3.13.0 is the latest. lfx requires it."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4404"
+effectiveUntil = 2027-01-21
+reason = "orjson: no fixed release, 3.13.0 is the latest. lfx requires it."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4405"
+effectiveUntil = 2027-01-21
+reason = "orjson: no fixed release, 3.13.0 is the latest. lfx requires it."
+
+[[IgnoredVulns]]
+id = "PYSEC-2026-4406"
+effectiveUntil = 2027-01-21
+reason = "orjson: no fixed release, 3.13.0 is the latest. lfx requires it."
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+effectiveUntil = 2027-01-21
+reason = "Pillow: no fixed release, 13.0.0 is the latest. The crash is in ImageMath, which this package does not use."

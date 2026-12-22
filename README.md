@@ -3,6 +3,10 @@
 Packages that add [Permit.io](https://www.permit.io) authorization to frameworks and platforms.
 Each package lives in its own folder, with its own README, version, changelog and releases.
 
+| Package | What it adds Permit.io to | Registry |
+|---|---|---|
+| [permit-fastmcp](permit-fastmcp) | [FastMCP](https://gofastmcp.com) servers: which tools, resources and prompts each user may use | [PyPI](https://pypi.org/project/permit-fastmcp/) |
+
 Looking for something else?
 
 - Runnable sample apps: [permitio/examples](https://github.com/permitio/examples)

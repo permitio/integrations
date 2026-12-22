@@ -16,27 +16,6 @@ updates:
   # A published library, so its dependency ranges change only when a release needs it.
   - package-ecosystem: uv
     versioning-strategy: increase-if-necessary
-    directory: /langchain-permit
-    schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
-      semver-major-days: 14
-    groups:
-      runtime-dependencies:
-        dependency-type: production
-        update-types: [minor, patch]
-        patterns:
-          - '*'
-      development-dependencies:
-        dependency-type: development
-        update-types: [minor, patch]
-        patterns:
-          - '*'
-  # uv.lock; pyproject.toml's `exclude-newer = "7 days"` also keeps uv from locking newer releases.
-  # A published library, so its dependency ranges change only when a release needs it.
-  - package-ecosystem: uv
-    versioning-strategy: increase-if-necessary
     directory: /permit-fastmcp
     schedule:
       interval: weekly
@@ -61,3 +40,66 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  - package-ecosystem: npm
+    # `increase` raises the floor of the runtime dependencies instead of widening their ranges.
+    versioning-strategy: increase
+    # The package, and example/ with its own lockfile.
+    directories:
+      - /permit-prisma
+      - /permit-prisma/example
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      # The linters, formatter, type checker and test runner, kept in step.
+      permit-prisma-tooling:
+        patterns:
+          - oxfmt
+          - oxlint
+          - typescript
+          - vitest
+          - '@vitest/*'
+          - '@types/node'
+      permit-prisma-minor-and-patch:
+        update-types: [minor, patch]
+      permit-prisma-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
+  - package-ecosystem: npm
+    versioning-strategy: increase
+    directory: /n8n-nodes-permitio
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      development-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+        patterns:
+          - '*'
+  # uv.lock; pyproject.toml's `exclude-newer = "7 days"` also keeps uv from locking newer releases.
+  # A published library, so its dependency ranges change only when a release needs it.
+  - package-ecosystem: uv
+    versioning-strategy: increase-if-necessary
+    directory: /langchain-permit
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    groups:
+      runtime-dependencies:
+        dependency-type: production
+        update-types: [minor, patch]
+        patterns:
+          - '*'
+      development-dependencies:
+        dependency-type: development
+        update-types: [minor, patch]
+        patterns:
+          - '*'

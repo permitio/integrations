@@ -1,0 +1,80 @@
+{
+  "name": "@permitio/n8n-nodes-permitio",
+  "version": "0.2.3",
+  "description": "n8n node for Permit.io authorization service",
+  "keywords": [
+    "n8n-community-node-package"
+  ],
+  "homepage": "https://github.com/permitio/integrations/tree/main/n8n-nodes-permitio#readme",
+  "bugs": {
+    "url": "https://github.com/permitio/integrations/issues"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "Permit.io",
+    "email": "dev@permit.io",
+    "url": "https://permit.io"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/permitio/integrations.git",
+    "directory": "n8n-nodes-permitio"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "main": "./dist/nodes/Permit/Permit.node.js",
+  "types": "./dist/nodes/Permit/Permit.node.d.ts",
+  "imports": {
+    "#nodes/*": "./nodes/*.ts",
+    "#credentials/*": "./credentials/*.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "tsdown --fail-on-warn",
+    "dev": "tsdown --watch",
+    "format": "oxfmt --write nodes credentials scripts test *.ts *.json .ox* pnpm-workspace.yaml",
+    "format:check": "oxfmt --check nodes credentials scripts test *.ts *.json .ox* pnpm-workspace.yaml",
+    "lint": "oxlint --deny-warnings nodes credentials test *.ts && oxlint -c scripts/.oxlintrc.json --deny-warnings scripts",
+    "typecheck": "tsc --noEmit && tsc -p scripts",
+    "test": "vitest run --coverage",
+    "test:consumer": "node test/consumer.mjs",
+    "test:scripts": "node --test scripts/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@vitest/coverage-v8": "5.1.2",
+    "n8n-workflow": "3.6.1",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "tsdown": "0.23.10",
+    "typescript": "7.0.2",
+    "vite": "8.4.3",
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "n8n-workflow": "*"
+  },
+  "peerDependenciesMeta": {
+    "n8n-workflow": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": "^24.11.0 || >=26.0.0"
+  },
+  "packageManager": "pnpm@12.29.0",
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/PermitApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/Permit/Permit.node.js"
+    ]
+  }
+}

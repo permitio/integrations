@@ -49,6 +49,19 @@ export function validatePdpUrl(context: IExecuteFunctions, value: unknown): stri
   return value.trim();
 }
 
+/**
+ * The output for a failed item. A failed check also says `allow: false`, so that a condition which only
+ * looks for `false` can't take it for allowed. A lookup has no `allow` field.
+ */
+export function failedItem(context: IExecuteFunctions, error: string): IDataObject {
+  // N8n moves an item to the error output only if it has no fields besides the error.
+  const { onError, parameters } = context.getNode();
+  const lookup = ['getUserPermissions', 'getAuthorizedUsers'].includes(
+    String(parameters['operation']),
+  );
+  return lookup || onError === 'continueErrorOutput' ? { error } : { allow: false, error };
+}
+
 /** Whether an AI Agent runs the node. The input item then holds arguments that the model wrote. */
 function isTool(context: IExecuteFunctions): boolean {
   return context.getNode().type.endsWith('.permitTool');

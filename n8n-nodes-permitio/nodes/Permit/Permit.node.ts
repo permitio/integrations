@@ -7,6 +7,7 @@ import {
   NodeOperationError,
 } from 'n8n-workflow';
 import {
+  failedItem,
   requestForItem,
   responseItems,
   sendRequest,
@@ -266,7 +267,7 @@ export class Permit implements INodeType {
           itemIndex: index,
         });
         if (!this.continueOnFail()) throw failure;
-        output.push({ json: { error: failure.message }, pairedItem: { item: index } });
+        output.push({ json: failedItem(this, failure.message), pairedItem: { item: index } });
       }
     }
     return [output];

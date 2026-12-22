@@ -9,6 +9,19 @@ versions are released from [permitio/integrations](https://github.com/permitio/i
 Saved workflows and credentials from 0.2.3 keep working. The operations, fields, credential and PDP
 requests are the same. Before you update, check these points:
 
+- **Failed checks.** With **On Error** set to **Continue**, a failed **Check** now returns
+  `allow: false` next to `error`. In 0.2.3 it returned only `error`, and an **If** condition that
+  compares with `false` sent that item down the "allowed" path. In n8n 1.123 and 3.6, these
+  conditions did so, with strict and loose type validation:
+  - With the true output as the "allowed" path: `{{ $json.allow }}` **is not equal to** `false`, as a
+    Boolean or as text, and `{{ $json.allow !== false }}` **is true**.
+  - With the false output as the "allowed" path: `{{ $json.allow }}` **is equal to** `false`, as a
+    Boolean or as text, and `{{ $json.allow === false }}` **is true**.
+  - The same Boolean comparisons in version 1 of the **If** node.
+
+  If a workflow uses one of them, change it to `{{ $json.allow === true }}`. If it finds failed
+  checks by a missing `allow`, look for `error` instead. **Continue (using error output)** still gives
+  only `error`, and so do the two lookups, which have no `allow` field.
 - **Error text.** With **On Error** set to continue, a failed item used to carry the upstream error
   in its `error` field, such as `Authorization failed`. It is now a message with only the HTTP
   status, such as `Permit PDP request failed with status 401.`, so that request details can't reach

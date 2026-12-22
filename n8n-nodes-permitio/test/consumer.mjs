@@ -109,7 +109,8 @@ async function verifyFailures(node, NodeOperationError) {
   ];
   for (const [message, request, options] of cases) {
     const [[{ json }]] = await node.execute.call(execution(request, options));
-    assert.deepEqual(Object.keys(json), ['error']);
+    assert.deepEqual(Object.keys(json), ['allow', 'error']);
+    assert.equal(json.allow, false);
     assert.match(json.error, message);
     assert.doesNotMatch(json.error, /private/u);
     await assert.rejects(
@@ -122,6 +123,22 @@ async function verifyFailures(node, NodeOperationError) {
         return true;
       },
     );
+  }
+}
+
+async function verifyErrorOnly(node) {
+  const cases = [
+    { parameters: { operation: 'check' }, onError: 'continueErrorOutput' },
+    { parameters: { operation: 'getUserPermissions' } },
+    { parameters: { operation: 'getAuthorizedUsers' } },
+  ];
+  for (const settings of cases) {
+    const context = execution(rejected('401'), {
+      getNode: () => ({ name: 'Permit', type: `${packageName}.permit`, ...settings }),
+      getNodeParameter: (name, _index, fallback) => settings.parameters[name] ?? fallback,
+    });
+    const [[{ json }]] = await node.execute.call(context);
+    assert.deepEqual(Object.keys(json), ['error']);
   }
 }
 
@@ -153,6 +170,7 @@ async function verifyPackage(fixture) {
   verifyCredential(credential, workflowApi.Workflow);
   await verifyDecision(node, credential.name);
   await verifyFailures(node, workflowApi.NodeOperationError);
+  await verifyErrorOnly(node);
 }
 
 // The fixture resolves the installed workflow peer but always reads the packed node.

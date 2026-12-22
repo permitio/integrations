@@ -172,8 +172,11 @@ describe('Permit node', () => {
     );
     await expect(execute()).resolves.toEqual([
       [
-        { json: { error: 'Choose a supported Permit operation.' }, pairedItem: { item: 0 } },
-        { json: { error: 'Expected a text parameter.' }, pairedItem: { item: 1 } },
+        {
+          json: { allow: false, error: 'Choose a supported Permit operation.' },
+          pairedItem: { item: 0 },
+        },
+        { json: { allow: false, error: 'Expected a text parameter.' }, pairedItem: { item: 1 } },
       ],
     ]);
     expect(request).not.toHaveBeenCalled();
@@ -192,7 +195,7 @@ describe('Permit node', () => {
     await expect(execute()).resolves.toEqual([
       [
         {
-          json: { error: expect.stringContaining('Turn off Enable ABAC') },
+          json: { allow: false, error: expect.stringContaining('Turn off Enable ABAC') },
           pairedItem: { item: 0 },
         },
         { json: { allow: true }, pairedItem: { item: 1 } },
@@ -219,7 +222,7 @@ describe('Permit node', () => {
     const message = 'Could not read the field "operation". Check its expression.';
     await (goesOn
       ? expect(execute()).resolves.toEqual([
-          [{ json: { error: message }, pairedItem: { item: 0 } }],
+          [{ json: { allow: false, error: message }, pairedItem: { item: 0 } }],
         ])
       : expect(execute()).rejects.toMatchObject({
           name: 'NodeOperationError',
@@ -237,9 +240,12 @@ describe('Permit node', () => {
     const result = await execute();
     expect(result).toEqual([
       [
-        { json: { error: expect.stringContaining('PDP request failed') }, pairedItem: { item: 0 } },
         {
-          json: { error: expect.stringContaining('unexpected response') },
+          json: { allow: false, error: expect.stringContaining('PDP request failed') },
+          pairedItem: { item: 0 },
+        },
+        {
+          json: { allow: false, error: expect.stringContaining('unexpected response') },
           pairedItem: { item: 1 },
         },
         { json: { allow: true }, pairedItem: { item: 2 } },
@@ -262,6 +268,7 @@ describe('Permit node', () => {
     );
     const [[item] = []] = await execute();
     expect(item?.json).toEqual({
+      allow: false,
       error: expect.stringContaining(`Permit PDP request failed ${text}`),
     });
     expect(JSON.stringify(item)).not.toContain('private');

@@ -94,7 +94,8 @@ item per object, each linked to its original input. An empty array produces no i
 results, such as a map of users, stay together. Inspect that map before routing an approval.
 
 By default an item error stops execution. If you enable continuation on error, a failed
-request produces an item with an `error` field. Route those items before processing results.
+request produces an item with an `error` field, and a failed **Check** also has `allow: false`.
+Route those items before processing results.
 Check the selected credential, network route and input types if a request fails. The message holds
 the HTTP status if there was one, and no other details from the response:
 
@@ -104,10 +105,15 @@ the HTTP status if there was one, and no other details from the response:
 | `failed with status 404`, or a 3xx status | The PDP URL is wrong or redirects |
 | `failed without an HTTP status` | The n8n worker can't reach the PDP |
 
-A failed item has no `allow` field, so it is neither allowed nor denied. A condition that only looks
-for `false`, such as `allow` **is not equal to** `false`, treats it as allowed, with strict type
-validation too. Compare with `true`, or set **On Error** to **Continue (using error output)** to send
-failed items to their own branch.
+To tell a failed check from a denied one, look for `error`, or set **On Error** to **Continue (using
+error output)** to send failed items to their own branch. Items on that branch have no `allow` field.
+Always compare `allow` with `true`. A condition such as `allow` **is not equal to** `false` also
+accepts an item without the field.
+
+The two lookups never return `allow`. A failed lookup returns one item with only `error`, and a lookup
+that finds nobody or no permissions can still return an item, for example with an empty `users` map.
+So an item that arrives, or a missing `error`, doesn't mean access. Look for the exact user or
+permission in the result, and treat a missing one as no. To decide on access, use **Check**.
 
 ### Use it as an AI Agent tool
 

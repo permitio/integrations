@@ -1,0 +1,248 @@
+name: permit-prisma
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'permit-prisma/**'
+      - '.github/workflows/permit-prisma.yaml'
+  pull_request:
+    paths:
+      - 'permit-prisma/**'
+      - '.github/workflows/permit-prisma.yaml'
+  # permit-prisma-publish.yaml runs these checks again on the tagged commit.
+  workflow_call:
+
+concurrency:
+  # A new push to a PR cancels that PR's superseded run. Pushes to main get a
+  # group per commit, so no merge's run is cancelled or replaced while queued.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+    working-directory: permit-prisma
+
+jobs:
+  audit:
+    name: Locked dependency audit
+    # Not on a release: an advisory published since the merge must not block a fix.
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Install verified osv-scanner binary
+        run: |
+          scripts/install-release-binary.sh \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
+            osv-scanner "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Audit package-lock.json with npm audit and osv-scanner
+        run: scripts/dependency-audit.sh
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fail on a new dependency with a high or critical advisory
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Only a warning, mostly about transitive packages this package can't replace.
+          show-openssf-scorecard: false
+
+  lint:
+    name: Lint, format and types
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Install the locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install verified prek binary
+        run: |
+          scripts/install-release-binary.sh \
+            https://github.com/j178/prek/releases/download/v0.6.0/prek-x86_64-unknown-linux-gnu.tar.gz \
+            90306caeeb22da633a36fc4c4d9a1f7eda1fe52fc3f980c6697533ed608ec5b5 \
+            prek-x86_64-unknown-linux-gnu/prek "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      # oxlint, oxfmt, tsc and the file checks of this folder's .pre-commit-config.yaml.
+      - name: Run the folder's prek hooks
+        run: prek run --all-files --show-diff-on-failure --color=always
+
+  test:
+    name: Tests (Node ${{ matrix.node }}, Prisma ${{ matrix.prisma }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      # The lowest and newest supported Node.js and the LTS between them with the locked Prisma, and
+      # once more with the lowest Prisma that peerDependencies allows.
+      matrix:
+        node: ['22.13.0', '24', '26']
+        prisma: [locked]
+        include:
+          - node: '22.13.0'
+            prisma: '6.0.0'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # npm installs on the .nvmrc Node.js, whose npm knows every setting in .npmrc.
+      - name: Setup Node.js for npm
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Install the locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Prisma ${{ matrix.prisma }}
+        if: matrix.prisma != 'locked'
+        env:
+          PRISMA_VERSION: ${{ matrix.prisma }}
+        run: npm install --no-save --no-audit --no-fund "@prisma/client@$PRISMA_VERSION" # zizmor: ignore[adhoc-packages]
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      # vitest.config.ts sets the coverage thresholds. The JUnit report shows that tests ran: none, or
+      # a skipped one, fails the job.
+      - name: Run tsc and vitest
+        env:
+          EXPECTED_PRISMA: ${{ matrix.prisma }}
+        run: |
+          node --version
+          installed=$(node -p 'require("@prisma/client/package.json").version')
+          echo "@prisma/client $installed"
+          if [[ $EXPECTED_PRISMA != locked && $installed != "$EXPECTED_PRISMA" ]]; then
+            echo "::error::@prisma/client is $installed, not $EXPECTED_PRISMA."
+            exit 1
+          fi
+          npx --no-install tsc --noEmit
+          npx --no-install vitest run --coverage \
+            --reporter=default --reporter=junit --outputFile.junit="$RUNNER_TEMP/junit.xml"
+          tests=$(grep -o '<testsuites [^>]*' "$RUNNER_TEMP/junit.xml" | grep -oE ' tests="[0-9]+"' | grep -oE '[0-9]+')
+          skipped=$(grep -c '<skipped' "$RUNNER_TEMP/junit.xml" || true)
+          echo "$tests tests ran, $skipped skipped."
+          if ((tests == 0 || skipped > 0)); then
+            echo "::error::$tests tests ran and $skipped were skipped."
+            exit 1
+          fi
+
+  integration:
+    name: Integration tests (PostgreSQL)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres@sha256:9ba53c7d41ea093baf5c1ba635ba5434c4f979880527d49bb7d9237d3193085b # 18.6-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: permit_prisma
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Install the locked dependencies
+        run: npm ci --no-audit --no-fund
+      # No Permit environment and no key: test/integration/stub-pdp.ts answers the PDP calls.
+      - name: Build the package and run the integration tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/permit_prisma
+          PRISMA_HIDE_UPDATE_MESSAGE: '1'
+        run: npm run test:integration
+
+  examples:
+    name: Examples
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Build the package
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      # Only the types: running the examples needs a Permit environment.
+      - name: Type-check the examples against the build
+        working-directory: permit-prisma/example
+        env:
+          PRISMA_HIDE_UPDATE_MESSAGE: '1'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+
+  package:
+    name: Build and install the package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Install the locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build and pack
+        run: |
+          npm run build
+          npm pack --pack-destination "$RUNNER_TEMP"
+      # Checks the file list, installs the tarball in an empty project, loads it with import and
+      # require, and type-checks a strict TypeScript consumer.
+      - name: Check the package as users get it
+        run: scripts/check-package.sh "$RUNNER_TEMP"/permitio-permit-prisma-*.tgz

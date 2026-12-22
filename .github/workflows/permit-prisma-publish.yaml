@@ -1,0 +1,172 @@
+name: permit-prisma publish
+
+# Publishes @permitio/permit-prisma to npm and creates its GitHub release (permit-prisma/RELEASING.md).
+# npm trusts one workflow file per package, so each package has its own.
+on:
+  push:
+    tags: ['permit-prisma-v*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  tag:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      npm_tag: ${{ steps.version.outputs.npm_tag }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check that the tag matches the version and the commit is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/check-release-tag.sh permit-prisma "$TAG"
+      # A prerelease goes under `next`, so `npm install` keeps giving the newest release.
+      - name: Choose the npm dist-tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#permit-prisma-v}
+          npm_tag=latest
+          if [[ $version == *-* ]]; then
+            npm_tag=next
+          fi
+          echo "Releasing $version under the npm dist-tag $npm_tag."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "npm_tag=$npm_tag" >> "$GITHUB_OUTPUT"
+
+  # zizmor asks for the self-repository syntax ($/...), which actionlint 1.7.12 rejects.
+  checks:
+    name: Checks
+    needs: tag
+    uses: ./.github/workflows/permit-prisma.yaml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read
+
+  build:
+    name: Build the package
+    needs: [tag, checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: permit-prisma
+    outputs:
+      node_version: ${{ steps.pack.outputs.node_version }}
+      sha256: ${{ steps.pack.outputs.sha256 }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Install the locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Build and pack
+        id: pack
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: |
+          npm run build
+          mkdir "$RUNNER_TEMP/package"
+          npm pack --pack-destination "$RUNNER_TEMP/package"
+          sha256=$(sha256sum "$RUNNER_TEMP/package/permitio-permit-prisma-$VERSION.tgz" | cut -d' ' -f1)
+          echo "permitio-permit-prisma-$VERSION.tgz sha256 $sha256" >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "node_version=$(cat .nvmrc)" >> "$GITHUB_OUTPUT"
+      # Uploaded before the check below, which runs the installed package and its dependencies.
+      - name: Upload the tarball
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: permit-prisma-package
+          path: ${{ runner.temp }}/package/permitio-permit-prisma-${{ needs.tag.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 7
+      - name: Check the package as users get it
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+        run: scripts/check-package.sh "$RUNNER_TEMP/package/permitio-permit-prisma-$VERSION.tgz"
+
+  publish:
+    name: Publish to npm
+    needs: [tag, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@permitio/permit-prisma/v/${{ needs.tag.outputs.version }}
+    permissions:
+      id-token: write # npm trusted publishing and the provenance attestation.
+    steps:
+      # Trusted publishing needs npm 11.5.1 or later, which the .nvmrc Node.js ships.
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.build.outputs.node_version }}
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Download the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: permit-prisma-package
+          path: dist
+      - name: Publish with trusted publishing
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+          NPM_TAG: ${{ needs.tag.outputs.npm_tag }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+          # Empty, so npm can only authenticate through OIDC.
+          NODE_AUTH_TOKEN: ''
+        run: |
+          tarball=dist/permitio-permit-prisma-$VERSION.tgz
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$tarball" | sha256sum --check
+          npm --version
+          npm publish "./$tarball" --access public --provenance --tag "$NPM_TAG"
+
+  release:
+    name: Create the GitHub release
+    needs: [tag, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Creates the release.
+    steps:
+      - name: Download the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: permit-prisma-package
+          path: dist
+      - name: Create the release for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          NPM_TAG: ${{ needs.tag.outputs.npm_tag }}
+        run: |
+          npm=https://www.npmjs.com/package/@permitio/permit-prisma/v/$VERSION
+          changelog=$GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/permit-prisma/CHANGELOG.md
+          args=(--verify-tag --title "permit-prisma $VERSION")
+          if [[ $NPM_TAG == next ]]; then
+            args+=(--prerelease)
+          fi
+          gh release create "$TAG" dist/* "${args[@]}" --notes "[npm]($npm) | [Changelog]($changelog)"

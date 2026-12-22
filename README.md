@@ -3,6 +3,10 @@
 Packages that add [Permit.io](https://www.permit.io) authorization to frameworks and platforms.
 Each package lives in its own folder, with its own README, version, changelog and releases.
 
+| Package | What it adds Permit.io to | Registry |
+|---|---|---|
+| [`@permitio/permit-prisma`](permit-prisma) (Apache-2.0) | [Prisma](https://www.prisma.io) ORM: permission checks, data filtering and field masking on Prisma Client queries | [npm](https://www.npmjs.com/package/@permitio/permit-prisma) |
+
 Looking for something else?
 
 - Runnable sample apps: [permitio/examples](https://github.com/permitio/examples)

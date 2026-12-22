@@ -1,0 +1,57 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "pedantic": "warn",
+    "style": "warn"
+  },
+  "rules": {
+    "curly": ["warn", "multi-line"],
+    "func-style": ["warn", "declaration", { "allowArrowFunctions": true }],
+    "import/consistent-type-specifier-style": ["warn", "prefer-top-level-if-only-type-imports"],
+    "max-params": ["warn", 5],
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [{ "group": [".", "..", "./**", "../**"], "message": "Use package imports." }]
+      }
+    ],
+    "one-var": ["warn", "never"],
+    "sort-imports": ["warn", { "ignoreCase": true, "ignoreDeclarationSort": true }],
+    "unicorn/no-useless-undefined": ["warn", { "checkArguments": false }],
+    // The n8n loader discovers node and credential classes by their named exports.
+    "import/no-named-export": "off",
+    "import/prefer-default-export": "off",
+    "import/exports-last": "off",
+    "import/group-exports": "off",
+    // Match the Node SDK's conventions for wire objects, conditional expressions and status codes.
+    "sort-keys": "off",
+    "no-ternary": "off",
+    "no-magic-numbers": ["warn", { "ignore": [-1, 0, 1, 200, 400, 403, 502, 4000] }],
+    "max-lines-per-function": [
+      "warn",
+      { "max": 150, "skipBlankLines": true, "skipComments": true }
+    ],
+    "max-statements": ["warn", 25]
+  },
+  "overrides": [
+    {
+      "files": ["credentials/*.credentials.ts", "nodes/**/*.node.ts"],
+      "rules": {
+        // The n8n loader requires the PascalCase filename to match the class.
+        "unicorn/filename-case": "off"
+      }
+    },
+    {
+      "files": ["test/**", "*.config.ts"],
+      "rules": {
+        // Node built-ins are limited to test fixtures and packaging.
+        "import/no-nodejs-modules": "off",
+        "max-lines-per-function": "off",
+        "no-magic-numbers": "off"
+      }
+    }
+  ]
+}

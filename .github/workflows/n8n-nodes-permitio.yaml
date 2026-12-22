@@ -1,0 +1,171 @@
+name: n8n-nodes-permitio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'n8n-nodes-permitio/**'
+      - '.github/workflows/n8n-nodes-permitio.yaml'
+  pull_request:
+    paths:
+      - 'n8n-nodes-permitio/**'
+      - '.github/workflows/n8n-nodes-permitio.yaml'
+  # n8n-nodes-permitio-publish.yaml runs the same checks, then publishes the archive they built.
+  workflow_call:
+    outputs:
+      version:
+        description: The version in the archive
+        value: ${{ jobs.build.outputs.version }}
+      channel:
+        description: The npm dist-tag for the version
+        value: ${{ jobs.build.outputs.channel }}
+      sha256:
+        description: SHA-256 of node.tgz
+        value: ${{ jobs.build.outputs.sha256 }}
+      sbom:
+        description: SHA-256 of sbom.cdx.json
+        value: ${{ jobs.build.outputs.sbom }}
+      artifact:
+        description: ID of the artifact that holds both files
+        value: ${{ jobs.build.outputs.artifact }}
+
+concurrency:
+  # A new push to a PR cancels that PR's superseded run. Pushes to main get a
+  # group per commit, so no merge's run is cancelled or replaced while queued.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+    working-directory: n8n-nodes-permitio
+
+jobs:
+  build:
+    name: Check and pack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.candidate.outputs.version }}
+      channel: ${{ steps.candidate.outputs.channel }}
+      sha256: ${{ steps.candidate.outputs.sha256 }}
+      sbom: ${{ steps.candidate.outputs.sbom }}
+      artifact: ${{ steps.save.outputs.artifact-id }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: n8n-nodes-permitio/.nvmrc
+          package-manager-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        env:
+          npm_config_ignore_scripts: 'true'
+        with:
+          package_json_file: n8n-nodes-permitio/package.json
+          run_install: false
+      - name: Audit the lockfile before installing anything
+        run: pnpm audit --audit-level=low
+      - name: Install locked tools without lifecycle scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run oxlint
+        run: pnpm lint
+      - name: Run oxfmt
+        run: pnpm format:check
+      - name: Run tsc
+        run: pnpm typecheck
+      - name: Test the release script
+        run: pnpm test:scripts
+      - name: Build the node and its production dependency inventory
+        run: |
+          pnpm build
+          mkdir candidate
+          pnpm pack --ignore-scripts --out candidate/node.tgz
+          pnpm sbom --prod --lockfile-only --sbom-format cyclonedx \
+            --sbom-spec-version 1.6 --out candidate/sbom.cdx.json
+          # The n8n host provides n8n-workflow. A peer-only node ships no runtime dependencies.
+          jq -e --slurpfile manifest package.json '
+            .metadata.component as $node |
+            .bomFormat == "CycloneDX" and
+            ($node.group + "/" + $node.name == $manifest[0].name) and
+            ($node.version == $manifest[0].version) and
+            (.components | type == "array") and
+            (.components | length >= ($manifest[0].dependencies // {} | length)) and
+            any(.dependencies[]; .ref == $node."bom-ref")
+          ' candidate/sbom.cdx.json
+      - name: Check the package contents and record the digests
+        id: candidate
+        run: node scripts/npm-release.ts candidate
+      # The test job loads this archive, and a release publishes it.
+      - name: Upload the archive and its dependency inventory
+        id: save
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: n8n-nodes-permitio-${{ github.run_attempt }}
+          path: n8n-nodes-permitio/candidate/
+          if-no-files-found: error
+          retention-days: 7
+
+  test:
+    name: Tests and packaged node (Node ${{ matrix.node }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['24.11.0', '24.24.0', '26.0.0', '26.15.0']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        env:
+          npm_config_ignore_scripts: 'true'
+        with:
+          package_json_file: n8n-nodes-permitio/package.json
+          run_install: false
+      - name: Install locked tools without lifecycle scripts
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Run vitest, and fail if a test was skipped
+        run: |
+          pnpm test --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/tests.json"
+          jq -e '.numTotalTests > 0 and .numTotalTests == .numPassedTests' "$RUNNER_TEMP/tests.json"
+      - name: Download the archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: n8n-nodes-permitio/candidate
+      - name: Load the archive as an n8n community node
+        env:
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
+          PERMIT_N8N_ARCHIVE: candidate/node.tgz
+        run: |
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$PERMIT_N8N_ARCHIVE" | sha256sum --check -
+          pnpm test:consumer
+
+  review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Reject new dependencies with known high or critical advisories
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high

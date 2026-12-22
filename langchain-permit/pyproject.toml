@@ -23,7 +23,7 @@ dependencies = [
     # langchain_community.query_constructors. 0.4 is the line for langchain-core 1.x. 0.4.2
     # dropped DatabricksVectorSearch, which langchain-classic's translator lookup still imports,
     # so every builtin translator fails with it: hold at 0.4.1 until langchain-classic catches up.
-    "langchain-community>=0.4.1,<0.4.2",
+    "langchain-community>=0.4.1,<0.4.3",
     # Not imported directly; a floor on the version langchain-classic pulls in, for the
     # HTMLHeaderTextSplitter redirect advisory fixed in 1.1.2.
     "langchain-text-splitters>=1.1.2,<2.0.0",

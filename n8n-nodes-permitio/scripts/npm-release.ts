@@ -202,7 +202,7 @@ export function checkFiles(files: string[]): void {
   }
 }
 
-if (import.meta.main) {
+if (process.argv[1] === import.meta.filename) {
   const command = process.argv[2];
   const archive = readFileSync(archivePath);
   const files = execFileSync('tar', ['-tzf', archivePath], { encoding: 'utf8' }).trim().split('\n');

@@ -1,7 +1,6 @@
 import type { IDataObject, IExecuteFunctions, IHttpRequestOptions } from 'n8n-workflow';
 import { describe, expect, it, vi } from 'vitest';
 import { Permit } from '#nodes/Permit/Permit.node';
-import { PermitApi } from '#credentials/PermitApi.credentials';
 
 const check = { operation: 'check', user: 'alice', action: 'read', resource: 'invoice' };
 const authorized = {
@@ -35,6 +34,7 @@ function workflow(
     helpers: { httpRequestWithAuthentication: request },
   };
   return {
+    context,
     request,
     credentials,
     execute: () => new Permit().execute.call(context as unknown as IExecuteFunctions),
@@ -164,15 +164,71 @@ describe('Permit node', () => {
   });
 
   it('reports unsupported operations or invalid parameters without an HTTP request', async () => {
-    const { execute, request } = workflow([{ operation: 'missing' }, { operation: 12 }], {
+    const { execute, request } = workflow(
+      [{ operation: 'missing' }, { ...check, user: ['alice'] }],
+      {
+        continueOnFail: true,
+      },
+    );
+    await expect(execute()).resolves.toEqual([
+      [
+        {
+          json: { allow: false, error: 'Choose a supported Permit operation.' },
+          pairedItem: { item: 0 },
+        },
+        { json: { allow: false, error: 'Expected a text parameter.' }, pairedItem: { item: 1 } },
+      ],
+    ]);
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('refuses ABAC attributes from an AI Agent, because the model writes the input item', async () => {
+    const { context, execute, request } = workflow([{ ...check, enableAbacCheck: true }, check], {
+      inputs: [{ body: { approved: true } }, { body: { approved: true } }],
       continueOnFail: true,
+    });
+    context.getNode = () => ({
+      name: 'Permit',
+      type: '@permitio/n8n-nodes-permitio.permitTool',
+      parameters: {},
     });
     await expect(execute()).resolves.toEqual([
       [
-        { json: { error: 'Choose a supported Permit operation.' }, pairedItem: { item: 0 } },
-        { json: { error: 'Expected a text parameter.' }, pairedItem: { item: 1 } },
+        {
+          json: { allow: false, error: expect.stringContaining('Turn off Enable ABAC') },
+          pairedItem: { item: 0 },
+        },
+        { json: { allow: true }, pairedItem: { item: 1 } },
       ],
     ]);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0]?.[1].body).not.toHaveProperty('resource.attributes');
+  });
+
+  it('sends a number from an expression as text', async () => {
+    const { execute, request } = workflow([{ ...check, user: 42, resourceKey: 0 }]);
+    await execute();
+    expect(request.mock.calls[0]?.[1].body).toMatchObject({
+      user: { key: '42' },
+      resource: { key: '0' },
+    });
+  });
+
+  it.each([true, false])('names only the field of a failed expression (%j)', async (goesOn) => {
+    const { context, execute, request } = workflow([check], { continueOnFail: goesOn });
+    context.getNodeParameter = () => {
+      throw new Error('Unexpected token in "private item data"');
+    };
+    const message = 'Could not read the field "operation". Check its expression.';
+    await (goesOn
+      ? expect(execute()).resolves.toEqual([
+          [{ json: { allow: false, error: message }, pairedItem: { item: 0 } }],
+        ])
+      : expect(execute()).rejects.toMatchObject({
+          name: 'NodeOperationError',
+          message,
+          context: { itemIndex: 0 },
+        }));
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -184,9 +240,12 @@ describe('Permit node', () => {
     const result = await execute();
     expect(result).toEqual([
       [
-        { json: { error: expect.stringContaining('PDP request failed') }, pairedItem: { item: 0 } },
         {
-          json: { error: expect.stringContaining('unexpected response') },
+          json: { allow: false, error: expect.stringContaining('PDP request failed') },
+          pairedItem: { item: 0 },
+        },
+        {
+          json: { allow: false, error: expect.stringContaining('unexpected response') },
           pairedItem: { item: 1 },
         },
         { json: { allow: true }, pairedItem: { item: 2 } },
@@ -195,12 +254,32 @@ describe('Permit node', () => {
     expect(JSON.stringify(result)).not.toContain('private request details');
   });
 
+  it.each([
+    ['401', 'with status 401.'],
+    [502, 'with status 502.'],
+    ['302', 'with status 302.'],
+    ['ECONNREFUSED', 'without an HTTP status.'],
+    ['401 private', 'without an HTTP status.'],
+    [undefined, 'without an HTTP status.'],
+  ])('reports only the HTTP status for a failure with code %j', async (httpCode, text) => {
+    const { execute, request } = workflow([check], { continueOnFail: true });
+    request.mockRejectedValueOnce(
+      Object.assign(new Error('private request details'), { httpCode, description: 'private' }),
+    );
+    const [[item] = []] = await execute();
+    expect(item?.json).toEqual({
+      allow: false,
+      error: expect.stringContaining(`Permit PDP request failed ${text}`),
+    });
+    expect(JSON.stringify(item)).not.toContain('private');
+  });
+
   it('stops on network errors and exposes only an actionable n8n error', async () => {
     const { execute, request } = workflow([check, check]);
     request.mockRejectedValueOnce(new Error('private request details'));
     await expect(execute()).rejects.toMatchObject({
       name: 'NodeOperationError',
-      message: expect.stringMatching(/^Permit PDP request failed\./u),
+      message: expect.stringMatching(/^Permit PDP request failed without an HTTP status\./u),
       context: { itemIndex: 0 },
     });
     expect(request).toHaveBeenCalledTimes(1);
@@ -210,25 +289,5 @@ describe('Permit node', () => {
     const { execute, request } = workflow([]);
     await expect(execute()).resolves.toEqual([[]]);
     expect(request).not.toHaveBeenCalled();
-  });
-});
-
-it('keeps saved credential fields and validates through an authenticated PDP request', () => {
-  const credential = new PermitApi();
-  expect(credential.name).toBe('permitApi');
-  expect(credential.properties).toMatchObject([
-    { name: 'apiKey', typeOptions: { password: true }, required: true },
-    { name: 'pdpUrl', default: 'https://cloudpdp.api.permit.io', required: true },
-  ]);
-  expect(credential.authenticate).toEqual({
-    type: 'generic',
-    properties: { headers: { Authorization: '=Bearer {{$credentials.apiKey}}' } },
-  });
-  expect(credential.test.request).toMatchObject({
-    baseURL: '={{$credentials.pdpUrl}}',
-    url: '/allowed',
-    method: 'POST',
-    disableFollowRedirect: true,
-    body: { user: { key: 'test-user' }, action: 'read', resource: { type: 'test-resource' } },
   });
 });

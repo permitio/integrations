@@ -39,12 +39,15 @@ pnpm format:check
 pnpm typecheck
 pnpm test
 pnpm build
+pnpm scan
 pnpm test:consumer
 pnpm test:scripts
 ```
 
-The consumer test loads the packaged node and credential. Check both entry points when changing
-the build. No real API key is needed.
+`pnpm scan` runs n8n's own package scanner, which ignores inline lint exceptions. Its warnings about
+optional fields are expected: moving a field into a collection would break saved workflows. The
+consumer test loads the packaged node and credential. Check both entry points when changing the
+build. No real API key is needed.
 
 Explain the workflow behavior your pull request changes, how you tested it and any compatibility
 impact. Update the [README](README.md) examples alongside changes to node fields or results.

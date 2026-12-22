@@ -9,7 +9,7 @@ for hook setup and [Releasing](RELEASING.md) for the release process.
 - Keep credentials in the n8n credential system. Do not log authorization headers, webhook
   bodies or raw upstream errors. Use synthetic data and local fakes for tests.
 - Run `pnpm lint`, `pnpm format:check`, `pnpm typecheck` and `pnpm test`. Then run
-  `pnpm build` and `pnpm test:consumer` to verify the package.
+  `pnpm build`, `pnpm scan` and `pnpm test:consumer` to verify the package.
 - Run `prek run --all-files` from the repository root after workflow changes, and
   `pnpm test:scripts` after changes in `scripts/`. Pin external actions by commit with version
   comments and use the minimum permissions each job needs.

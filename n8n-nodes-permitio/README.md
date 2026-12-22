@@ -9,9 +9,8 @@ people who can approve a request. The node sends each input item to your Permit
 
 ## Install and connect
 
-The code in this checkout targets Node.js 24.11 or later in the 24.x line and Node.js 26 or
-later. Use a compatible n8n host that supports community packages. For an earlier version,
-check its [release notes][changelog] and the package requirements for that version.
+The node needs n8n 1.85 or later on Node.js 20.19 or later. If you update from 0.2.3, read the
+[changelog][changelog] first.
 
 1. In an n8n instance that allows community packages, install
    `@permitio/n8n-nodes-permitio`. Use [n8n's installation guide][install] for your deployment.
@@ -90,13 +89,66 @@ specific instance whose relationships Permit should evaluate. Keep the type in *
 - Both lookups have an **Enable ABAC** switch to request attribute-aware results from the PDP.
   The authorized-users lookup reads attributes from its JSON field, independently of `body`.
 
-The node keeps the PDP's object fields intact. A top-level array of objects produces one n8n
-item per object, each linked to its original input. An empty array produces no items. Nested
+The node keeps the PDP's object fields intact. In a lookup, a top-level array of objects produces
+one n8n item per object, each linked to its original input, and an empty array produces none. Nested
 results, such as a map of users, stay together. Inspect that map before routing an approval.
 
 By default an item error stops execution. If you enable continuation on error, a failed
-request produces an item with an `error` field. Route those items before processing results.
-Check the selected credential, network route and input types if a request fails.
+request produces an item with an `error` field, and a failed **Check** also has `allow: false`.
+Route those items before processing results.
+Check the selected credential, network route and input types if a request fails. The message holds
+the HTTP status if there was one, and no other details from the response:
+
+| Message | Likely cause |
+| --- | --- |
+| `failed with status 401` or `403` | The API key is wrong or belongs to another environment |
+| `failed with status 404`, or a 3xx status | The PDP URL is wrong or redirects |
+| `failed without an HTTP status` | The n8n worker can't reach the PDP |
+| `returned an unexpected response` | The PDP URL isn't a Permit PDP. A **Check** answer must have `allow` as `true` or `false` |
+
+To tell a failed check from a denied one, look for `error`, or set **On Error** to **Continue (using
+error output)** to send failed items to their own branch. Items on that branch have no `allow` field.
+Always compare `allow` with `true`. A condition such as `allow` **is not equal to** `false` also
+accepts an item without the field.
+
+The two lookups never return `allow`. A failed lookup returns one item with only `error`, and a lookup
+that finds nobody or no permissions can still return an item, for example with an empty `users` map.
+So an item that arrives, or a missing `error`, doesn't mean access. Look for the exact user or
+permission in the result, and treat a missing one as no. To decide on access, use **Check**.
+
+### Use it as an AI Agent tool
+
+You can connect the node to the **Tool** input of an n8n **AI Agent**, for example so that the agent
+can look up who may approve a request. This needs no extra n8n setting: n8n 1.85, 1.123, 2.50 and
+3.6 all offer the node as a tool without `N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE`.
+
+The model gets control of a field only if you use `$fromAI()` in it, which n8n's button for letting
+the model define a field also does. That works for every field except **Operation**. Your API key
+covers the whole Permit environment, so the PDP doesn't limit whom or what the model asks about.
+Decide it field by field:
+
+| Operation | Set these yourself | The model may fill in |
+| --- | --- | --- |
+| **Check** | User, Tenant, Action, Resource | Resource Key |
+| **Get User Permissions** | User | Resource Types |
+| **Get Authorized Users** | Tenant, Action, Resource Type | Resource Attributes (JSON) |
+
+If the model chooses **User**, a prompt can make it read another person's permissions. If it chooses
+the action and resource type, it can list the users behind any permission. A blank **Tenant** means
+the `default` tenant, so make sure that an expression there always has a value.
+
+- Enter a fixed value, or an expression that names an earlier node, such as
+  `{{ $('Verify user').first().json.employeeKey }}`. Don't use `$json` in the fields you set
+  yourself. In a tool, it can hold arguments that the model wrote.
+- Run the agent for one user per execution. In a tool, n8n resolves an expression for the first item
+  only, so a check for a second item would use the first item's user.
+- Leave **Enable ABAC** off in **Check**. A tool has no verified item to read attributes from, so the
+  node refuses the request.
+- Set **On Error** to **Continue**. Otherwise, depending on the version of the **AI Agent** node, a
+  failed request can stop the workflow or reach the model without a reason.
+
+A tool result is only information for the model. To protect an action, check the permission with a
+**Permit** node and an **If** node in front of it, outside the agent.
 
 ## Run the project locally
 

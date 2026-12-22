@@ -1,6 +1,6 @@
 {
   "name": "@permitio/n8n-nodes-permitio",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "n8n node for Permit.io authorization service",
   "keywords": [
     "n8n-community-node-package"
@@ -42,10 +42,12 @@
     "typecheck": "tsc --noEmit && tsc -p scripts",
     "test": "vitest run --coverage",
     "test:consumer": "node test/consumer.mjs",
+    "scan": "scan-community-package .",
     "test:scripts": "node --test scripts/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "22.20.8",
+    "@n8n/scan-community-package": "1.7.0",
+    "@types/node": "20.19.43",
     "@vitest/coverage-v8": "5.1.2",
     "n8n-workflow": "3.6.1",
     "oxfmt": "0.83.0",
@@ -65,7 +67,7 @@
     }
   },
   "engines": {
-    "node": "^24.11.0 || >=26.0.0"
+    "node": ">=20.19.0"
   },
   "packageManager": "pnpm@12.29.0",
   "n8n": {

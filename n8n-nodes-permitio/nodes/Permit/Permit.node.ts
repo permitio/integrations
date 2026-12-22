@@ -3,14 +3,16 @@ import {
   type INodeExecutionData,
   type INodeType,
   type INodeTypeDescription,
+  NodeConnectionTypes,
   NodeOperationError,
 } from 'n8n-workflow';
 import {
-  PermitInputError,
+  failedItem,
   requestForItem,
   responseItems,
+  sendRequest,
   validatePdpUrl,
-} from '#nodes/Permit/utils/permit-api-client';
+} from './utils/permit-api-client.js';
 
 export class Permit implements INodeType {
   description: INodeTypeDescription = {
@@ -24,8 +26,9 @@ export class Permit implements INodeType {
     defaults: {
       name: 'Permit',
     },
-    inputs: ['main'],
-    outputs: ['main'],
+    inputs: [NodeConnectionTypes.Main],
+    outputs: [NodeConnectionTypes.Main],
+    usableAsTool: true,
     credentials: [
       {
         name: 'permitApi',
@@ -249,29 +252,22 @@ export class Permit implements INodeType {
     const inputs = this.getInputData();
     const output: INodeExecutionData[] = [];
     const credentials = await this.getCredentials('permitApi');
-    const baseURL = validatePdpUrl(credentials['pdpUrl']);
+    const baseURL = validatePdpUrl(this, credentials['pdpUrl']);
 
     for (const [index, item] of inputs.entries()) {
       try {
         const request = requestForItem(this, index, item.json);
-        const result: unknown = await this.helpers.httpRequestWithAuthentication.call(
-          this,
-          'permitApi',
-          { ...request, method: 'POST', baseURL, json: true, disableFollowRedirect: true },
-        );
-        for (const json of responseItems(result)) {
+        const result = await sendRequest(this, index, { ...request, baseURL });
+        for (const json of responseItems(this, index, request.url, result)) {
           output.push({ json, pairedItem: { item: index } });
         }
       } catch (error) {
-        // Upstream exceptions may contain the Authorization header or a request body.
-        const message =
-          error instanceof PermitInputError
-            ? error.message
-            : 'Permit PDP request failed. Check the PDP URL, API key and network connection.';
-        if (!this.continueOnFail()) {
-          throw new NodeOperationError(this.getNode(), message, { itemIndex: index });
-        }
-        output.push({ json: { error: message }, pairedItem: { item: index } });
+        // The helpers throw NodeOperationErrors with fixed messages, and this keeps them unchanged.
+        const failure = new NodeOperationError(this.getNode(), error as Error, {
+          itemIndex: index,
+        });
+        if (!this.continueOnFail()) throw failure;
+        output.push({ json: failedItem(this, failure.message), pairedItem: { item: index } });
       }
     }
     return [output];

@@ -45,6 +45,16 @@
       }
     },
     {
+      "files": ["nodes/**"],
+      "rules": {
+        // n8n's package scanner refuses `#nodes/` imports in a node, so its own files use `./`.
+        "no-restricted-imports": [
+          "error",
+          { "patterns": [{ "group": ["..", "../**"], "message": "Use package imports." }] }
+        ]
+      }
+    },
+    {
       "files": ["test/**", "*.config.ts"],
       "rules": {
         // Node built-ins are limited to test fixtures and packaging.

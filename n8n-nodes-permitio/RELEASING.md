@@ -32,7 +32,8 @@ creates a GitHub release.
    git push origin n8n-nodes-permitio-v0.3.0
    ```
 
-5. Approve the `npm` deployment in the workflow run.
+5. In the workflow run, check that its commit is the one you tagged and is on
+   [`main`](https://github.com/permitio/integrations/commits/main), then approve the `npm` deployment.
 6. Scan the published version too. The scanner downloads this repository at the commit in the
    provenance statement, finds this folder by its package name, and lints it and the npm archive:
 
@@ -73,5 +74,5 @@ it [within 2 days](https://docs.npmjs.com/trusted-publishers).
    | Environment name     | `npm`                             |
    | Allowed actions      | `npm publish`                     |
 
-   After the first release from this repository, delete the publisher for the old
-   `permitio/n8n-nodes-permitio` repository and revoke any npm token that can publish this package.
+   Before the first tag, remove every other trusted publisher of the package and revoke any npm token
+   that can publish it, so that this workflow is the only way to publish.

@@ -193,6 +193,13 @@ jobs:
           artifact-ids: ${{ needs.candidate.outputs.artifact }}
           merge-multiple: true
           path: candidate
+      - name: Check both digests before attaching the files
+        env:
+          EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}
+          EXPECTED_SBOM: ${{ needs.candidate.outputs.sbom }}
+        run: |
+          printf '%s  %s\n' "$EXPECTED_SHA256" candidate/node.tgz | sha256sum --check -
+          printf '%s  %s\n' "$EXPECTED_SBOM" candidate/sbom.cdx.json | sha256sum --check -
       - name: Create the release for the tag
         env:
           GH_TOKEN: ${{ github.token }}

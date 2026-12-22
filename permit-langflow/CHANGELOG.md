@@ -19,6 +19,10 @@ says what to check.
   that a filter further down does not let every record through.
 - JWT Validator rejects a token whose `sub` claim is empty.
 
+### Requirements
+
+- Langflow (`lfx`) 1.13.4 or later. Older releases cap pypdf below its fixed version.
+
 ### Fixed
 
 - A graph that runs again asks the PDP again, instead of reusing the answer of the last run.

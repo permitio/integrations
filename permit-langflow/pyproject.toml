@@ -32,11 +32,8 @@ classifiers = [
 # CI tests these bounds with `--resolution lowest-direct`, and audits the tree they install
 # (scripts/audit-deps.sh --floor): raise a floor when that audit fails.
 dependencies = [
-    # 1.12.10: the first release whose own pins allow fixed pillow (13.0), filelock (4.2.1) and
-    # setuptools (84.1). lfx 1.10.3-1.12.8 cap pillow below 13, filelock below 4 and setuptools
-    # below 81 (83 advisories), and 1.12.9 still caps setuptools below a fixed release. 1.13.0
-    # came out before 1.12.10, with the old caps, so it is excluded.
-    "lfx>=1.12.10,!=1.13.0",
+    # 1.13.4: the first release whose own pins allow a fixed pypdf (7.2.0). Older ones cap it below 7.
+    "lfx>=1.13.4",
     "permit>=3.0.1",
     "pyjwt[crypto]>=2.15.0",
 ]

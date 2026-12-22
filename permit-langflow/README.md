@@ -23,7 +23,7 @@ Install it into the Python environment Langflow runs in:
 pip install permit-langflow
 ```
 
-It needs Python 3.11.5 or later and Langflow 1.12.10 or later, except 1.13.0 (it imports from `lfx`, Langflow's
+It needs Python 3.11.5 or later and Langflow 1.13.4 or later (it imports from `lfx`, Langflow's
 component library).
 
 ## Load the components in Langflow
@@ -128,6 +128,8 @@ rule. Without, it lists the instances from `permit.get_user_permissions()`, whic
 the user's roles reach (RBAC and ReBAC): an ABAC policy needs Filter IDs.
 
 ## Upgrading from 0.2.1
+
+0.2.2 needs Langflow (`lfx`) 1.13.4 or later. Older releases cap pypdf below its fixed version.
 
 A saved flow keeps the code of its components, so installing 0.2.2 does not change the flows you
 have. Open each flow in Langflow and click **Update** on its Permit components (or **Update All**),

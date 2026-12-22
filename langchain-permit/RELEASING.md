@@ -3,7 +3,7 @@
 Pushing a tag named `langchain-permit-v<version>` runs
 `.github/workflows/langchain-permit-publish.yaml`. It checks the tag, runs the tests, builds the
 package once, publishes it to [PyPI](https://pypi.org/project/langchain-permit/) and creates a GitHub
-release.
+release. Both get exactly the files that were built: each job compares their SHA-256 checksums.
 
 ## Release a version
 
@@ -15,7 +15,8 @@ release.
    uv version 0.3.1
    ```
 
-2. Merge the pull request once its checks pass.
+2. Merge the pull request once its checks pass. Before the first release from this repository, finish
+   the [one-time setup](#one-time-setup).
 3. As a repository admin, tag the merged commit on `main`, from the repository root. The script is
    the workflow's own check, so a wrong tag stops here.
 
@@ -27,7 +28,10 @@ release.
    git push origin langchain-permit-v0.3.1
    ```
 
-4. Approve the `pypi` deployment in the workflow run.
+4. Open the workflow run and compare its commit with
+   [`main`](https://github.com/permitio/integrations/commits/main/): it must be the release commit
+   you merged. The workflow checks this too, but with the script in the tagged commit, which that
+   commit could have changed. Then approve the `pypi` deployment.
 
 If a job fails for a temporary reason, re-run the failed jobs. PyPI never accepts the same version
 twice, so a fix to the code needs a new version and a new tag.
@@ -58,5 +62,5 @@ exist and are shared by the packages in this repository.
    | Workflow name    | `langchain-permit-publish.yaml` |
    | Environment name | `pypi`                          |
 
-   Then remove the publisher for `permitio/langchain-permit`, and revoke any API token that can
-   upload this project.
+   Before the first tag, also remove the publisher for `permitio/langchain-permit` and revoke any API
+   token that can upload this project. Until then the old repository can still publish.

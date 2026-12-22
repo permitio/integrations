@@ -144,7 +144,7 @@ jobs:
 
   release:
     name: Create the GitHub release
-    needs: [tag, publish]
+    needs: [tag, build, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -162,11 +162,15 @@ jobs:
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.tag.outputs.version }}
           NPM_TAG: ${{ needs.tag.outputs.npm_tag }}
+          EXPECTED_SHA256: ${{ needs.build.outputs.sha256 }}
         run: |
+          tarball=dist/permitio-permit-prisma-$VERSION.tgz
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$tarball" | sha256sum --check
           npm=https://www.npmjs.com/package/@permitio/permit-prisma/v/$VERSION
           changelog=$GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/permit-prisma/CHANGELOG.md
           args=(--verify-tag --title "permit-prisma $VERSION")
           if [[ $NPM_TAG == next ]]; then
             args+=(--prerelease)
           fi
-          gh release create "$TAG" dist/* "${args[@]}" --notes "[npm]($npm) | [Changelog]($changelog)"
+          gh release create "$TAG" "$tarball" "${args[@]}" \
+            --notes "[npm]($npm) | [Changelog]($changelog)"

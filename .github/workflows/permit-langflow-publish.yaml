@@ -1,0 +1,178 @@
+name: permit-langflow publish
+
+# Publishes permit-langflow to PyPI and creates its GitHub release (permit-langflow/RELEASING.md).
+# Tags are <package>-v<version>, so each package in this repository has its own tags and its own
+# publish workflow: PyPI trusts one workflow file per package, and not a reusable one.
+on:
+  push:
+    tags: ['permit-langflow-v*']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+# Every setup-uv step here pins uv by version and by the checksum of
+# uv-x86_64-unknown-linux-gnu.tar.gz, from the uv release's .sha256 asset, because this uv builds
+# the published files. Bump both by hand, with the dev group's `uv` pin in pyproject.toml;
+# [build-system]'s uv_build bound must allow the version. No step caches: a poisoned cache entry
+# would flow into the release.
+jobs:
+  # Before anything is built: PyPI accepts each version once.
+  tag:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          checksum: 0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
+          enable-cache: false
+      - name: Check that the tag matches the version and the commit is on main
+        env:
+          TAG: ${{ github.ref_name }}
+        run: .github/scripts/check-release-tag.sh permit-langflow "$TAG"
+
+  # Every job of permit-langflow.yaml on the tagged commit: the audits of the locked packages and
+  # of the dependency floors, the hooks (lint, format, types), the tests on each supported Python,
+  # the compatibility tests on the lowest and the latest dependencies, and the wheel build.
+  # zizmor asks for the self-repository syntax ($/...) instead of ./, which actionlint (v1.7.12)
+  # rejects.
+  test:
+    name: Test
+    needs: tag
+    uses: ./.github/workflows/permit-langflow.yaml # zizmor: ignore[self-repository]
+    # A called workflow's jobs get no more than the caller grants.
+    permissions:
+      contents: read
+
+  build:
+    name: Build the package
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: permit-langflow
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          checksum: 0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
+          enable-cache: false
+      # --no-sources: build as a consumer's resolver sees it.
+      - name: Build the sdist and the wheel
+        run: uv build --no-sources
+      # permit-langflow.yaml's build job runs the same check, and imports the wheel it builds.
+      - name: Check the wheel and sdist contents
+        run: uv run --no-project python scripts/check_dist_contents.py dist
+      - name: Upload the distributions
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: permit-langflow-dist
+          path: permit-langflow/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The runtime dependencies alone, the ones `pip install permit-langflow` brings: a dev tool's
+  # advisory never reaches a user. The test job has already audited every locked package.
+  # NEVER add continue-on-error here: that is how a release gate stops gating.
+  scan:
+    name: Runtime dependency audit
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: permit-langflow
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          checksum: 0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
+          enable-cache: false
+      - name: Audit the locked runtime dependencies
+        run: scripts/audit-deps.sh --no-default-groups
+      # The lowest versions the published ranges allow: a consumer who has them keeps them.
+      - name: Audit the lowest allowed runtime dependencies on Python 3.11.5
+        run: scripts/audit-deps.sh --floor 3.11.5
+      - name: Audit the lowest allowed runtime dependencies on Python 3.14
+        run: scripts/audit-deps.sh --floor 3.14
+
+  publish:
+    name: Publish to PyPI
+    needs: scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: pypi
+      url: https://pypi.org/project/permit-langflow/
+    permissions:
+      id-token: write # PyPI trusted publishing: exchanged for a short-lived upload token.
+    steps:
+      # NODE_OPTIONS: the unzip library download-artifact v8.0.2 bundles still calls the
+      # deprecated Buffer() constructor (actions/download-artifact#484). This hides DEP0005 alone.
+      - name: Download the distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        env:
+          NODE_OPTIONS: --disable-warning=DEP0005
+        with:
+          name: permit-langflow-dist
+          path: dist
+      - name: Publish with trusted publishing
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  release:
+    name: Create the GitHub release
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # Creates the release.
+    steps:
+      - name: Download the distributions
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        env:
+          NODE_OPTIONS: --disable-warning=DEP0005
+        with:
+          name: permit-langflow-dist
+          path: dist
+      - name: Create the release for the tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#permit-langflow-v}
+          pypi=https://pypi.org/project/permit-langflow/$version/
+          changelog=$GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/permit-langflow/CHANGELOG.md
+          gh release create "$TAG" dist/* --verify-tag --title "permit-langflow $version" \
+            --notes "[PyPI]($pypi) | [Changelog]($changelog)"

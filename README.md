@@ -52,5 +52,5 @@ API keys never go in the repository. gitleaks, with a rule for Permit API keys (
 
 ## License
 
-MIT, unless a package's folder has a different license. See [LICENSE](LICENSE) and each folder's
-`LICENSE`.
+MIT, except for [permit-fastmcp](permit-fastmcp), which is Apache-2.0. See [LICENSE](LICENSE) and
+each folder's license file.

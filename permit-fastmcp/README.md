@@ -290,4 +290,7 @@ uv run pytest
 
 ## License
 
-Apache-2.0. See [LICENSE](https://github.com/permitio/integrations/blob/main/permit-fastmcp/LICENSE).
+Apache-2.0. See [LICENSE](https://github.com/permitio/integrations/blob/main/permit-fastmcp/LICENSE)
+and [NOTICE](https://github.com/permitio/integrations/blob/main/permit-fastmcp/NOTICE).
+Early versions of the middleware were adapted from
+[Eunomia](https://github.com/whataboutyou-ai/eunomia).

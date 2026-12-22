@@ -1,0 +1,10 @@
+permit-fastmcp
+Copyright 2025-2026 Permit.io, Ltd.
+
+Early versions of the middleware in this package (0.1.x) were adapted from Eunomia
+(https://github.com/whataboutyou-ai/eunomia), which is licensed under the Apache License,
+Version 2.0:
+
+   Copyright 2024, eunomia authors
+
+Permit.io has modified the code since.

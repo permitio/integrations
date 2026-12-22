@@ -10,8 +10,15 @@ import zipfile
 from pathlib import Path
 
 SOURCE = Path("src")
-WHEEL_METADATA = {"METADATA", "RECORD", "WHEEL", "licenses/LICENSE"}
-SDIST_METADATA = {"LICENSE", "PKG-INFO", "README.md", "pyproject.toml", "pyproject.toml.orig"}
+WHEEL_METADATA = {"METADATA", "RECORD", "WHEEL", "licenses/LICENSE", "licenses/NOTICE"}
+SDIST_METADATA = {
+    "LICENSE",
+    "NOTICE",
+    "PKG-INFO",
+    "README.md",
+    "pyproject.toml",
+    "pyproject.toml.orig",
+}
 
 
 def source_files() -> set[str]:

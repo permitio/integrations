@@ -72,8 +72,8 @@ from permit_langflow import (
 | jwks_url  | JWKS URL     | The JWKS endpoint, for example `https://<your-idp>/.well-known/jwks.json`. |
 
 Output **User ID** (`user_id`): the token's `sub` claim. It verifies the signature with the key
-whose `kid` the token names, and the expiry when the token has one. A token that fails raises a
-`ValueError` that names the reason, and the flow stops.
+whose `kid` the token names, and the expiry when the token has one. A token that fails, or whose
+`sub` is empty, raises a `ValueError` that names the reason, and the flow stops.
 
 ### Permissions Check
 
@@ -86,13 +86,28 @@ whose `kid` the token names, and the expiry when the token has one. A token that
 | pdp_url  | PDP URL      | The PDP's URL.                                               |
 | api_key  | API Key      | The environment API key the PDP is connected to.             |
 
-Outputs **Allowed** (`Permission granted for <user> to <action> on <resource>`, empty when denied)
-and **Denied** (`Permission denied for <user> to <action> on <resource>`, empty when allowed).
-Both read one `permit.check()` per run. A PDP that cannot be reached raises an error instead of
-answering as a denial.
+It asks the PDP once per run (`permit.check()`) and has two outputs:
 
-Permissions Check emits text, not a boolean. To branch on it, connect **Allowed** to an If-Else
-with **Operator** `contains` and **Match Text** `Permission granted`.
+- **Allowed**: `Permission granted for <user> to <action> on <resource>`.
+- **Denied**: `Permission denied for <user> to <action> on <resource>`.
+
+Only the output that matches the PDP's answer goes on. Langflow does not run the components that
+only the other output leads to. A PDP that cannot be reached raises an error, and the flow stops.
+
+There are two ways to wire it. Connect **Denied** in both: a denied user gets no answer from a flow
+that connects only **Allowed**.
+
+- **Directly**: connect **Allowed** to what only an allowed user may start, such as an agent or an
+  API Request, and **Denied** to the Chat Output that refuses.
+- **Through an If-Else**, to send an allowed user's own message on: connect **Allowed** to its
+  **Text Input**, the allowed answer to **Case True** and **Denied** to **Case False**. Set
+  **Operator** to `contains` and **Match Text** to `Permission granted`: the outputs carry text, not
+  a boolean. If-Else runs for every user and picks the answer. What feeds **Case True** without
+  coming from **Allowed** runs for every user too, so put a step that only an allowed user may
+  start behind the If-Else's **True** output.
+
+Do not freeze Permissions Check, or a component before it. Langflow answers a frozen component from
+its cache: the PDP is not asked, the next user gets the last user's result, and no branch stops.
 
 ### Data Protection
 
@@ -105,10 +120,31 @@ with **Operator** `contains` and **Match Text** `Permission granted`.
 | pdp_url       | PDP URL       | The PDP's URL.                                     |
 | api_key       | API Key       | The environment API key the PDP is connected to.   |
 
-Output **Allowed IDs** (`allowed_ids`): the keys the user may do the action on, comma-separated.
+Output **Allowed IDs** (`allowed_ids`): the keys the user may do the action on, comma-separated, or
+`no allowed IDs` when there are none. It is never empty, because a filter can take an empty value
+for "no filter". No Permit key has a space, so that text matches no record.
 With Filter IDs it checks those keys in one `permit.bulk_check()`, which evaluates every kind of
 rule. Without, it lists the instances from `permit.get_user_permissions()`, which only covers what
 the user's roles reach (RBAC and ReBAC): an ABAC policy needs Filter IDs.
+
+## Upgrading from 0.2.1
+
+A saved flow keeps the code of its components, so installing 0.2.2 does not change the flows you
+have. Open each flow in Langflow and click **Update** on its Permit components (or **Update All**),
+which keeps their values and connections. For a flow file that you deploy, export the updated flow
+again.
+
+Then check the flow:
+
+- **A component connected to Allowed no longer runs for a denied user.** Before, it ran with an
+  empty text. In the same way, a component connected to **Denied** no longer runs for an allowed
+  user.
+- **An If-Else that takes only Allowed no longer runs for a denied user**, so its **False** output
+  gives no answer. Connect **Denied** to its **Case False**. A flow that already does, as in the
+  docs and the example, answers as before.
+- **Data Protection outputs `no allowed IDs`** instead of an empty text. Change a step that looks
+  for an empty text.
+- **JWT Validator rejects a token whose `sub` is empty.**
 
 ## Upgrading from 0.2.0
 
@@ -145,9 +181,9 @@ components from the source repository instead, 0.2.0 changes:
 - JWT Validator accepts only RS256 tokens that carry a `sub` claim, and fetches the signing keys
   from the JWKS URL. Serve the JWKS over HTTPS: whoever can change it can sign tokens the
   component accepts. The default, `http://localhost:8080/jwks.json`, is for local development.
-- A flow is only as strict as its wiring: route the Permissions Check result so that a denied
-  check stops the flow, and filter records with Data Protection's IDs before they reach the
-  model.
+- A flow is only as strict as its wiring: put every step that needs the permission behind
+  Permissions Check's **Allowed** output or the If-Else's **True** output, and filter records with
+  Data Protection's IDs before they reach the model. Do not freeze the Permit components.
 
 Report a vulnerability as the
 [security policy](https://github.com/permitio/integrations/blob/main/SECURITY.md) describes.
@@ -158,7 +194,8 @@ Report a vulnerability as the
 has the setup, linting and tests.
 
 The tests run each component against a real JWKS server and real RS256 tokens, with the Permit
-SDK mocked, and load the components folder the way Langflow does.
+SDK mocked, run flows with Langflow's own graph engine, and load the components folder the way
+Langflow does.
 
 [CHANGELOG.md](https://github.com/permitio/integrations/blob/main/permit-langflow/CHANGELOG.md)
 lists the changes in each version, and

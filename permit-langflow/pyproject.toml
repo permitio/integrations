@@ -6,7 +6,7 @@ build-backend = "uv_build"
 
 [project]
 name = "permit-langflow"
-version = "0.2.1"
+version = "0.2.2"
 description = "Permit.io access control components for Langflow: JWT Validator, Permissions Check and Data Protection"
 readme = "README.md"
 license = "MIT"

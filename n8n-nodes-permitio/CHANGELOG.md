@@ -10,9 +10,9 @@ Saved workflows and credentials from 0.2.3 keep working. The operations, fields,
 requests are the same. Before you update, check these points:
 
 - **Error text.** With **On Error** set to continue, a failed item used to carry the upstream error
-  in its `error` field, such as `Authorization failed`. It is now a fixed message, so that request
-  details can't reach later nodes. If a workflow compares the text, check whether `error` exists
-  instead.
+  in its `error` field, such as `Authorization failed`. It is now a message with only the HTTP
+  status, such as `Permit PDP request failed with status 401.`, so that request details can't reach
+  later nodes. If a workflow compares the text, check whether `error` exists instead.
 - **PDP URL.** The credential's URL must be an HTTP or HTTPS address without a username, password,
   query string or fragment, and the node no longer follows redirects. If your URL redirects, for
   example from HTTP to HTTPS, enter the final URL.

@@ -49,6 +49,11 @@ export function validatePdpUrl(context: IExecuteFunctions, value: unknown): stri
   return value.trim();
 }
 
+/** Whether an AI Agent runs the node. The input item then holds arguments that the model wrote. */
+function isTool(context: IExecuteFunctions): boolean {
+  return context.getNode().type.endsWith('.permitTool');
+}
+
 export function requestForItem(
   context: IExecuteFunctions,
   index: number,
@@ -67,9 +72,15 @@ export function requestForItem(
   switch (operation) {
     case 'check': {
       const key = text('resourceKey');
-      const values = context.getNodeParameter('enableAbacCheck', index, false)
-        ? attributes(context, index, input['body'])
-        : {};
+      const abac = context.getNodeParameter('enableAbacCheck', index, false);
+      if (abac && isTool(context)) {
+        throw new NodeOperationError(
+          context.getNode(),
+          'Turn off Enable ABAC. An AI Agent tool has no verified input item to read attributes from.',
+          { itemIndex: index },
+        );
+      }
+      const values = abac ? attributes(context, index, input['body']) : {};
       return {
         url: '/allowed',
         body: {
@@ -127,6 +138,13 @@ export function requestForItem(
   }
 }
 
+/** The HTTP status n8n recorded for a failed request, if the server sent one. */
+function httpStatus(error: unknown): string | undefined {
+  // It also holds codes such as ECONNREFUSED.
+  const code = isObject(error) ? String(error['httpCode']) : '';
+  return /^[1-5]\d{2}$/u.test(code) ? code : undefined;
+}
+
 /** Send one request with the credential's API key. */
 export async function sendRequest(
   context: IExecuteFunctions,
@@ -140,11 +158,14 @@ export async function sendRequest(
       json: true,
       disableFollowRedirect: true,
     });
-  } catch {
+  } catch (error) {
     // Upstream exceptions may contain the Authorization header or a request body.
+    const status = httpStatus(error);
     throw new NodeOperationError(
       context.getNode(),
-      'Permit PDP request failed. Check the PDP URL, API key and network connection.',
+      status === undefined
+        ? 'Permit PDP request failed without an HTTP status. Check the PDP URL and network connection.'
+        : `Permit PDP request failed with status ${status}. Check the PDP URL and API key.`,
       { itemIndex: index },
     );
   }

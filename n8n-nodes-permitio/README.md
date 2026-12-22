@@ -94,15 +94,36 @@ item per object, each linked to its original input. An empty array produces no i
 results, such as a map of users, stay together. Inspect that map before routing an approval.
 
 By default an item error stops execution. If you enable continuation on error, a failed
-request produces an item with an `error` field. Route those items before processing results. The
-message of a failed PDP request is always the same, without details from the PDP.
-Check the selected credential, network route and input types if a request fails.
+request produces an item with an `error` field. Route those items before processing results.
+Check the selected credential, network route and input types if a request fails. The message holds
+the HTTP status if there was one, and no other details from the response:
+
+| Message | Likely cause |
+| --- | --- |
+| `failed with status 401` or `403` | The API key is wrong or belongs to another environment |
+| `failed with status 404`, or a 3xx status | The PDP URL is wrong or redirects |
+| `failed without an HTTP status` | The n8n worker can't reach the PDP |
+
+A failed item has no `allow` field, so it is neither allowed nor denied. A condition that only looks
+for `false`, such as `allow` **is not equal to** `false`, treats it as allowed, with strict type
+validation too. Compare with `true`, or set **On Error** to **Continue (using error output)** to send
+failed items to their own branch.
 
 ### Use it as an AI Agent tool
 
 You can connect the node to the **Tool** input of an n8n **AI Agent**, for example so that the agent
-can look up who may approve a request. Set **User** and **Tenant** from data your workflow has
-verified. If the model fills them in, a prompt can make it ask about another person.
+can look up who may approve a request. This needs no extra n8n setting. The model fills in only the
+fields where you use `$fromAI()`. Keep **User** and **Tenant** out of its control:
+
+- Enter a fixed value, or an expression that names an earlier node, such as
+  `{{ $('Verify user').first().json.employeeKey }}`. Don't use `$fromAI()` or `$json` for these
+  fields. In a tool, `$json` can hold arguments that the model wrote.
+- Run the agent for one user per execution. In a tool, n8n resolves an expression for the first item
+  only, so a check for a second item would use the first item's user.
+- Leave **Enable ABAC** off in **Check**. A tool has no verified item to read attributes from, so the
+  node refuses the request.
+- Set **On Error** to **Continue**. Otherwise a failed request stops the workflow or gives the model
+  an empty answer, depending on the version of the **AI Agent** node.
 
 A tool result is only information for the model. To protect an action, check the permission with a
 **Permit** node and an **If** node in front of it, outside the agent.

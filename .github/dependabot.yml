@@ -198,6 +198,15 @@ updates:
       # The Node types change majors by hand, with the Node.js versions the package supports.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+      # Strapi 5 plugins run on React 18, the version in peerDependencies.
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/react'
+        update-types: [version-update:semver-major]
+      - dependency-name: '@types/react-dom'
+        update-types: [version-update:semver-major]
     groups:
       runtime-dependencies:
         dependency-type: production

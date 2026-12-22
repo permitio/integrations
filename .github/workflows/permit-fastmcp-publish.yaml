@@ -69,8 +69,8 @@ jobs:
         id: build
         run: |
           uv build
-          sums=$(sha256sum dist/*)
-          echo "$sums"
+          sums=$(cd dist && sha256sum -- *.tar.gz *.whl)
+          echo "$sums" >> "$GITHUB_STEP_SUMMARY"
           {
             echo 'sha256sums<<EOF'
             echo "$sums"
@@ -78,8 +78,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
       - name: Check the contents of both
         run: uv run --no-project python scripts/check_dist.py
-      # The import below runs the dependencies' code, which could replace this artifact. So the jobs
-      # that download it check it against the sums from the build step.
+      # The import below runs the dependencies' code, which could replace this artifact during the
+      # run. So the later jobs compare the files with the checksums taken right after the build.
       - name: Upload the wheel and the sdist
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -110,13 +110,15 @@ jobs:
         with:
           name: permit-fastmcp-dist
           path: dist
-      # The names are compared too, because a file added to the artifact has no sum to fail.
-      - name: Check that the files are the ones the build job made
+      # --check skips files that aren't in the list, so an added file needs the second command.
+      - name: Check that these are exactly the built files
+        working-directory: dist
         env:
           SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
         run: |
           sha256sum --check --strict <<< "$SHA256SUMS"
-          diff <(cut -d' ' -f3- <<< "$SHA256SUMS") <(printf '%s\n' dist/*)
+          shopt -s dotglob
+          diff <(cut -c67- <<< "$SHA256SUMS" | sort) <(printf '%s\n' * | sort)
       - name: Publish with trusted publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
@@ -133,13 +135,15 @@ jobs:
         with:
           name: permit-fastmcp-dist
           path: dist
-      # The names are compared too, because a file added to the artifact has no sum to fail.
-      - name: Check that the files are the ones the build job made
+      # --check skips files that aren't in the list, so an added file needs the second command.
+      - name: Check that these are exactly the built files
+        working-directory: dist
         env:
           SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
         run: |
           sha256sum --check --strict <<< "$SHA256SUMS"
-          diff <(cut -d' ' -f3- <<< "$SHA256SUMS") <(printf '%s\n' dist/*)
+          shopt -s dotglob
+          diff <(cut -c67- <<< "$SHA256SUMS" | sort) <(printf '%s\n' * | sort)
       - name: Create the release for the tag
         env:
           GH_TOKEN: ${{ github.token }}

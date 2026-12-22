@@ -27,7 +27,9 @@ release.
    git push origin permit-fastmcp-v0.2.1
    ```
 
-4. Approve the `pypi` deployment in the workflow run.
+4. Check that the commit of the workflow run is the one you tagged on
+   [`main`](https://github.com/permitio/integrations/commits/main), then approve the `pypi`
+   deployment.
 
 If a job fails for a temporary reason, re-run the failed jobs. PyPI never accepts the same version
 twice, so a fix to the code needs a new version and a new tag.

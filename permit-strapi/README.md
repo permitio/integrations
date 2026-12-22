@@ -247,7 +247,10 @@ data.
   attribute in Permit. If the field comes back later, select it again.
 - **Sync All Users** also says how many users in Permit have a key like `strapi-<user id>` but are
   not in Strapi. The Strapi log has their keys, at most 100 for each sync. They stay in Permit,
-  because they can belong to another site. Delete them there if they do not.
+  because they can belong to another site. Delete them in Permit if they do not. The sync does not
+  change users that are only in Permit, so they keep their old attributes until you delete them.
+- With several Strapi instances on one database, save the settings first, and then run **Sync All
+  Users** from one instance.
 - A user whose change or deletion Permit did not answer is synced again every minute, also after a
   restart. Roles are synced again when Strapi starts, when a role changes and when you save a
   setting other than the ReBAC settings.

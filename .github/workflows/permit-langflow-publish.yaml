@@ -67,6 +67,8 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      sha256sums: ${{ steps.build.outputs.sha256sums }}
     defaults:
       run:
         working-directory: permit-langflow
@@ -81,9 +83,15 @@ jobs:
           version: 0.13.15
           checksum: 0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab
           enable-cache: false
-      # --no-sources: build as a consumer's resolver sees it.
+      # --no-sources: build as a consumer's resolver sees it. The checksums are a job output, which
+      # no later job can change. An artifact can be replaced by any job of the run, and the scan
+      # job runs third-party code.
       - name: Build the sdist and the wheel
-        run: uv build --no-sources
+        id: build
+        run: |
+          uv build --no-sources
+          sums=$(cd dist && sha256sum -- *)
+          printf 'sha256sums<<END_OF_SUMS\n%s\nEND_OF_SUMS\n' "$sums" >> "$GITHUB_OUTPUT"
       # permit-langflow.yaml's build job runs the same check, and imports the wheel it builds.
       - name: Check the wheel and sdist contents
         run: uv run --no-project python scripts/check_dist_contents.py dist
@@ -129,7 +137,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    needs: scan
+    needs: [build, scan]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment:
@@ -147,12 +155,20 @@ jobs:
         with:
           name: permit-langflow-dist
           path: dist
+      - name: Check that these are the files the build job made
+        env:
+          SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
+        working-directory: dist
+        run: |
+          sha256sum --check --strict <<< "$SHA256SUMS"
+          # No other file either: every file here is uploaded.
+          diff <(cut -c 67- <<< "$SHA256SUMS" | sort) <(find . -mindepth 1 -printf '%P\n' | sort)
       - name: Publish with trusted publishing
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
 
   release:
     name: Create the GitHub release
-    needs: publish
+    needs: [build, publish]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -165,6 +181,14 @@ jobs:
         with:
           name: permit-langflow-dist
           path: dist
+      - name: Check that these are the files the build job made
+        env:
+          SHA256SUMS: ${{ needs.build.outputs.sha256sums }}
+        working-directory: dist
+        run: |
+          sha256sum --check --strict <<< "$SHA256SUMS"
+          # No other file either: every file here is uploaded.
+          diff <(cut -c 67- <<< "$SHA256SUMS" | sort) <(find . -mindepth 1 -printf '%P\n' | sort)
       - name: Create the release for the tag
         env:
           GH_TOKEN: ${{ github.token }}

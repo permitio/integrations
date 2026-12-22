@@ -4,7 +4,8 @@ Pushing a tag named `permit-langflow-v<version>` runs
 `.github/workflows/permit-langflow-publish.yaml`. It checks the tag, runs every check of
 `permit-langflow.yaml` on the tagged commit, builds the package once, checks that it holds only
 `permit_langflow`, audits the runtime dependencies, publishes to
-[PyPI](https://pypi.org/project/permit-langflow/) and creates a GitHub release.
+[PyPI](https://pypi.org/project/permit-langflow/) and creates a GitHub release. The files it
+publishes must have the checksums the build recorded.
 
 ## Release a version
 
@@ -28,7 +29,10 @@ Pushing a tag named `permit-langflow-v<version>` runs
    git push origin permit-langflow-v0.2.2
    ```
 
-4. Approve the `pypi` deployment in the workflow run.
+4. Compare the commit that the workflow run shows with
+   [`main`](https://github.com/permitio/integrations/commits/main). It must be the commit on `main`
+   that you tagged: a run uses the workflow of its own commit, which can lack these checks. Only
+   then approve the `pypi` deployment.
 
 If a job fails for a temporary reason, re-run the failed jobs. PyPI never accepts the same version
 twice, so a fix to the code needs a new version and a new tag.
@@ -52,10 +56,10 @@ Versions 0.2.0 and 0.2.1 were published from
 
 ## One-time setup
 
-All three are needed before the first tag. PyPI doesn't check which branch or tag a job ran from,
+All of this is needed before the first tag. PyPI doesn't check which branch or tag a job ran from,
 and the workflow that runs is the one in the tagged commit, so its own checks can't stop someone who
-edits it: the environment and the tag rule do. Both already exist and are shared by the packages in
-this repository.
+edits it: the environment and the tag rule do. These two already exist and are shared by the
+packages in this repository.
 
 1. **GitHub environment** `pypi`, in the
    [environment settings](https://github.com/permitio/integrations/settings/environments):
@@ -77,5 +81,6 @@ this repository.
    | Workflow name    | `permit-langflow-publish.yaml` |
    | Environment name | `pypi`                         |
 
-   Then remove the publisher for `permitio/permit-langflow-framework`, and revoke any API token that
-   can upload this project.
+   Then, still before the first tag, remove the publisher for
+   `permitio/permit-langflow-framework` and revoke any API token that can upload this project. Each
+   of them can publish a version without this repository's checks.

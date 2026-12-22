@@ -51,6 +51,7 @@ esac
 # CVE-2026-137940 (Pillow) has no fixed release either: 13.0.0, the latest, is affected, and lfx
 # requires Pillow. The crash is in ImageMath, which this package does not use. Remove its line
 # once a Pillow release fixes it.
+# osv-scanner.toml ignores the same advisories: change both together.
 uv run --locked --no-sync pip-audit --strict --disable-pip --require-hashes \
   --progress-spinner off --requirement "$requirements" \
   --ignore-vuln PYSEC-2026-4403 \

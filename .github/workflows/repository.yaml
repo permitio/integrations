@@ -1,6 +1,7 @@
 name: Repository checks
 
-# Runs for every change: a secret can land in any package, and these checks take seconds.
+# Runs for every change: a secret can land in any package, a new advisory can affect any lockfile,
+# and these checks take seconds.
 on:
   push:
     branches: [main]
@@ -66,6 +67,32 @@ jobs:
           tar -xzf "$RUNNER_TEMP/typos.tar.gz" -C "$RUNNER_TEMP" ./typos
       - name: Check spelling with .typos.toml
         run: '"$RUNNER_TEMP/typos" --format brief .'
+
+  # Next to each package's own audit, because OSV can list an advisory before `pnpm audit` does.
+  dependencies:
+    name: Dependency scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # permit-prisma.yaml pins the same version. Dependabot updates neither.
+      - name: Install verified osv-scanner binary
+        run: |
+          osv_url=https://github.com/google/osv-scanner/releases/download/v2.7.1
+          curl --fail --silent --show-error --location --max-time 120 \
+            "$osv_url/osv-scanner_linux_amd64" \
+            --output "$RUNNER_TEMP/osv-scanner"
+          printf '%s  %s\n' \
+            'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' \
+            "$RUNNER_TEMP/osv-scanner" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/osv-scanner"
+      # Also fails when a lockfile can't be read. An osv-scanner.toml next to a lockfile lists the
+      # advisories to ignore in it.
+      - name: Scan every lockfile for known vulnerabilities
+        run: '"$RUNNER_TEMP/osv-scanner" scan source --recursive .'
 
   secrets:
     name: Secret scan

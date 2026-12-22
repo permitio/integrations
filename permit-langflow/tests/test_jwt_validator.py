@@ -48,6 +48,16 @@ def test_token_without_sub_is_rejected(
         component.validate_auth()
 
 
+@pytest.mark.parametrize("sub", ["", " "])
+def test_token_with_an_empty_sub_is_rejected(
+    jwks_server: JwksServer, make_token: Callable[..., str], sub: str
+) -> None:
+    component = validator(make_token({"sub": sub}), jwks_server.url)
+
+    with pytest.raises(ValueError, match="sub claim is empty"):
+        component.validate_auth()
+
+
 def test_token_signed_by_another_key_is_rejected(
     jwks_server: JwksServer, make_token: Callable[..., str]
 ) -> None:

@@ -14,6 +14,10 @@ from permit import Permit
 if TYPE_CHECKING:
     from permit.enforcement.enforcer import CheckQuery
 
+# What Allowed IDs carries when the PDP allows none. Not an empty text, which a filter further down
+# can take for "no filter". A Permit key has no spaces, so this matches no key.
+NO_IDS = "no allowed IDs"
+
 DEFAULT_PDP_URL = os.environ.get("PERMIT_PDP_URL", "http://localhost:7766")
 
 
@@ -104,8 +108,8 @@ class DataProtectionComponent(Component):
         return allowed
 
     async def validate_auth(self) -> Message:
-        """The allowed instance keys, comma-separated."""
+        """The allowed instance keys, comma-separated, or `no allowed IDs`."""
         ids = await self.allowed_ids()
-        text = ",".join(ids)
+        text = ",".join(ids) or NO_IDS
         self.status = ids
         return Message(text=text)

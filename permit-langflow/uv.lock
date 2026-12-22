@@ -2621,7 +2621,7 @@ wheels = [
 
 [[package]]
 name = "permit-langflow"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "." }
 dependencies = [
     { name = "lfx" },
@@ -2649,7 +2649,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "lfx", specifier = ">=1.12.10,!=1.13.0" },
+    { name = "lfx", specifier = ">=1.13.4" },
     { name = "permit", specifier = ">=3.0.1" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0" },
 ]

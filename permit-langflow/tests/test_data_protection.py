@@ -3,6 +3,8 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from lfx.components.processing.dataframe_operations import DataFrameOperationsComponent
+from lfx.schema.dataframe import DataFrame
 from permit import PermitConnectionError
 
 from permit_langflow.components.permit import data_protection as module
@@ -60,10 +62,28 @@ async def test_lists_the_instances_of_the_type_with_the_permission(permit: Magic
     )
 
 
-async def test_no_instances_gives_an_empty_list(permit: MagicMock) -> None:
+async def test_no_instances_is_not_an_empty_text(permit: MagicMock) -> None:
     permit.return_value.get_user_permissions.return_value = {}
+    component = protector()
 
-    assert (await protector().validate_auth()).text == ""
+    assert await component.allowed_ids() == []
+    assert (await component.validate_auth()).text == "no allowed IDs"
+
+
+@pytest.mark.parametrize("operator", ["equals", "contains", "starts with"])
+async def test_no_instances_filters_out_every_row(permit: MagicMock, operator: str) -> None:
+    permit.return_value.bulk_check.return_value = [False]
+    ids = await protector(filter_ids="b-1").validate_auth()
+    table = DataFrameOperationsComponent()
+    table.set(
+        df=DataFrame([{"id": "b-1"}, {"id": "none"}]),
+        operation=[{"name": "Filter"}],
+        column_name="id",
+        filter_operator=operator,
+        filter_value=ids.text,
+    )
+
+    assert table.perform_operation().empty
 
 
 async def test_filter_ids_are_bulk_checked(permit: MagicMock) -> None:
@@ -85,7 +105,7 @@ async def test_filter_ids_are_bulk_checked(permit: MagicMock) -> None:
 async def test_a_single_filter_id_string(permit: MagicMock) -> None:
     permit.return_value.bulk_check.return_value = [False]
 
-    assert (await protector(filter_ids="b-9").validate_auth()).text == ""
+    assert (await protector(filter_ids="b-9").validate_auth()).text == "no allowed IDs"
 
 
 async def test_pdp_errors_propagate(permit: MagicMock) -> None:

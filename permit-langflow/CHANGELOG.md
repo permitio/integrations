@@ -1,10 +1,40 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-22)
 
-The package now lives in
-[permitio/integrations](https://github.com/permitio/integrations/tree/main/permit-langflow). The
-components are unchanged.
+### What changes for existing flows
+
+A saved flow keeps the code of its components. Until you open it in Langflow and click **Update** on
+its Permit components, it still runs the steps connected directly to **Allowed** for a denied user,
+with an empty text.
+[Upgrading from 0.2.1](https://github.com/permitio/integrations/tree/main/permit-langflow#upgrading-from-021)
+says what to check.
+
+- Permissions Check stops the branch of the output that does not apply. A component that only
+  **Allowed** leads to no longer runs for a denied user, and one that only **Denied** leads to no
+  longer runs for an allowed user. Before, both ran, one of them with an empty text.
+- An If-Else that takes **Allowed** but not **Denied** no longer runs for a denied user, so the flow
+  gives no answer. Connect **Denied** to its **Case False**. Flows wired as in the docs answer as
+  before.
+- Data Protection outputs `no allowed IDs` instead of an empty text when the PDP allows none, so
+  that a filter further down does not let every record through.
+- JWT Validator rejects a token whose `sub` claim is empty.
+
+Not changed: Langflow answers a frozen Permissions Check, or a frozen component before it, from its
+cache, so a denied user can get the last user's "allowed". Do not freeze them.
+
+### Requirements
+
+- Langflow (`lfx`) 1.13.4 or later. Older releases cap pypdf below its fixed version.
+
+### Fixed
+
+- A graph that runs again asks the PDP again, instead of reusing the answer of the last run.
+
+### Other changes
+
+- The package now lives in
+  [permitio/integrations](https://github.com/permitio/integrations/tree/main/permit-langflow).
 
 ## 0.2.1 (2026-12-13)
 

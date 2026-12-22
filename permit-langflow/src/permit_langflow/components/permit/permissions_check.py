@@ -16,7 +16,8 @@ DEFAULT_PDP_URL = os.environ.get("PERMIT_PDP_URL", "http://localhost:7766")
 class PermissionsCheckComponent(Component):
     """One `permit.check()`, with the answer on two outputs: Allowed and Denied.
 
-    The output that matches the PDP's answer carries a sentence; the other one is empty.
+    The output that matches the PDP's answer carries a sentence. The other one is empty, and the
+    components that only it leads to do not run.
     """
 
     display_name = "Permissions Check"
@@ -73,6 +74,9 @@ class PermissionsCheckComponent(Component):
 
     def _pre_run_setup(self) -> None:
         self._decision = None
+        # When a graph runs again, Langflow reuses the outputs of the last run. Clear them, so that
+        # every run asks the PDP and stops a branch.
+        self.reset_all_output_values()
 
     def _resource(self) -> dict[str, str]:
         resource_type, _, key = str(self.resource).strip().partition(":")
@@ -84,13 +88,27 @@ class PermissionsCheckComponent(Component):
         return resource
 
     async def is_allowed(self) -> bool:
-        """Ask the PDP once per run; both outputs read the same answer."""
+        """Ask the PDP once per run, and stop the branch of the output that does not apply."""
         if self._decision is None:
             permit = Permit(token=self.api_key, pdp=self.pdp_url)
             self._decision = await permit.check(
                 str(self.user_key), str(self.action), self._resource()
             )
+            self._stop_branch("denied" if self._decision else "allowed")
         return self._decision
+
+    def _stop_branch(self, output_name: str) -> None:
+        """Keep the components that only `output_name` leads to from running, as If-Else does.
+
+        A component that the other output leads to as well still runs: an If-Else that takes both
+        outputs, for example.
+        """
+        if self._vertex is None:  # Called outside a flow: there is no branch.
+            return
+        self.stop(output_name)
+        # Langflow lifts a stop as soon as this component completes. The exclusion lasts until the
+        # next check, and lets a component that joins both branches run without the stopped one.
+        self.graph.exclude_branch_conditionally(self._id, output_name=output_name)
 
     async def allowed_result(self) -> Message:
         """`Permission granted for <user> to <action> on <resource>`, or empty when denied."""

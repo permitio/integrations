@@ -45,7 +45,7 @@ class JWTValidatorComponent(Component):
 
         Raises:
             ValueError: When the token is malformed, expired, signed by a key the JWKS does not
-                hold, or has no `sub` claim, or when the JWKS cannot be fetched.
+                hold, or has no `sub` claim or an empty one, or when the JWKS cannot be fetched.
         """
         token = str(self.jwt_token).strip()
         try:
@@ -60,5 +60,8 @@ class JWTValidatorComponent(Component):
             msg = f"JWT validation failed: {e}"
             raise ValueError(msg) from e
         user_id = str(claims["sub"])
+        if not user_id.strip():
+            msg = "JWT validation failed: the sub claim is empty"
+            raise ValueError(msg)
         self.status = user_id
         return Message(text=user_id)

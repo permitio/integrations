@@ -45,7 +45,7 @@
     "test:scripts": "node --test scripts/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "22.20.8",
+    "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
     "n8n-workflow": "3.6.1",
     "oxfmt": "0.83.0",

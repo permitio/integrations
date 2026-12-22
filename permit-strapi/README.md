@@ -40,8 +40,8 @@ You need two values:
 **Use one Permit environment per Strapi database.** Never connect two sites, or a copy of a site, to
 the same one. The section on copies and imports says why.
 
-**Connecting protects all content types at once.** Signed-in users are denied until you grant them
-permissions in Permit, so connect a test application first.
+**Connecting protects all content types at once.** Signed-in users have no access to any content
+type until you grant them permissions in Permit, so connect a test application first.
 
 ### On the settings page
 
@@ -118,8 +118,11 @@ Example: users can read the articles of their own region. User and Article both 
    on `article` itself, because that allows all articles.
 
 A relation is sent as an ID: `company` becomes `companyId`, or `companyIds` if there can be several.
-Private fields, passwords, media, components and dynamic zones cannot be selected. Write conditions
-that say what is allowed, such as `equals`: `array_subset` also matches when a field is empty.
+Private fields, passwords, media, components and dynamic zones cannot be selected, and neither can
+the user fields `provider`, `confirmed` and `blocked`.
+
+Write conditions that say what is allowed, such as `equals`: `array_subset` also matches when a
+field is empty, and `not-equals` and `less-than` when a selected relation of the user is empty.
 
 ### By a role on an entry (ReBAC)
 
@@ -149,8 +152,10 @@ Only entries created through the REST API get a creator role.
 
 | Request of a signed-in user | What Permit is asked about |
 | --- | --- |
-| REST route of a content type | The action on the entry, with its document ID and the selected fields |
-| Your own route of a content type | The same if its only parameter is `:id` or `:documentId`, or if the document ID comes right after the plural name of the type, as in `/authors/:author/articles/:id`. Otherwise the action on the type |
+| REST list, or a single type | The action on the type. With selected fields or ReBAC, the action on each entry instead |
+| REST request for one entry | The action on the entry, with its document ID and the selected fields |
+| REST create | `create` on the type. With selected fields, `create` with the values of the new entry |
+| Your own route of a content type | The action on the entry if the only parameter is `:id` or `:documentId`, or if the route has several and the document ID comes right after the plural name of the type, as in `/authors/:author/articles/:id`. Otherwise, as for `/articles/:slug`, the action on the type. With selected fields, `find` and `findOne` are always about each returned entry |
 | GraphQL query or mutation, and a route with several scopes | The action on the type |
 | Relation in `populate`, in a filter or in submitted data | `find` on the related type |
 
@@ -158,6 +163,10 @@ When you have selected fields of a type, an update must be allowed for the entry
 will be. If a submitted relation also changes a selected relation of another type, the user needs
 `update` on that type too, also in GraphQL and when the type of the entry itself is turned off. For
 GraphQL mutations that you write yourself, Permit is not asked about related types.
+
+For an action of your own, such as `publish`, Permit gets the selected fields as they are stored,
+not as submitted, and is not asked for `update` on other types. A user who can read the entries of a
+type can also read its drafts, with `?status=draft`.
 
 **Strapi alone decides** about:
 
@@ -184,24 +193,30 @@ Keep Strapi's own permissions strict for these, above all those of the Public ro
 - A user who can change an entry with a relation to users, such as the members of a team, can change
   the selected attributes of these users, and their own. Allow it only for people who may do that.
 - The response to a create or an update shows the entry, also to a user who may not read it.
-- Updates of one entry wait for each other, so each is decided on the result of the one before. This
-  does not work across several Strapi instances. There, two updates at the same moment can together
-  store values that Permit would refuse.
+- With selected fields, updates of one entry wait for each other, so each is decided on the result
+  of the one before. This does not work across several Strapi instances. There, two updates at the
+  same moment can together store values that Permit would refuse. An update that waits for more than
+  ten seconds gets a 503.
 - The ID of a relation to a type with drafts changes each time its target is published. Do not use
   it in a rule.
 - With selected fields, your own `find` and `findOne` controllers run before Permit decides. With
   ReBAC, `find` does too. They must return `{ data, meta }` like Strapi's, or the response is a 503.
   Give a route that writes its response itself, such as a streamed export, an action of its own,
   such as `export`. Permit then decides before the controller runs.
-- In a selected field, users can only submit values that are stored exactly as sent: no fractions in
-  integers, at most two places in decimals, dates as `YYYY-MM-DD` and times with seconds. Others get
-  a 403, and so does a write to several locales at once.
+- Use Strapi's sanitizers in your controllers, such as `sanitizeQuery` and `sanitizeOutput`. Without
+  them, neither Strapi nor Permit checks populated relations.
+- In a selected field, users can only submit values that every database stores in the same way: no
+  fractions in integers, at most two places in decimals, dates as `YYYY-MM-DD`, times with seconds,
+  and no plain strings or booleans in JSON fields. Others get a 403.
+- With selected fields, a write to several locales at once gets a 403. In a type with drafts, so
+  does a create or an update of an entry with a selected relation to itself or to an entry in
+  another locale.
 - A content type and a role cannot have the same key in Permit, such as `author`. The plugin logs
   which of the two it could not create.
 - If you set document IDs yourself, use only letters, digits, hyphens and underscores. Permit
   accepts no others.
-- Each request waits for at least one check, and for one more per populated content type. Run the
-  PDP close to Strapi.
+- Each request of a signed-in user to a protected type waits for at least one check, and for one
+  more per populated content type. Run the PDP close to Strapi.
 - Everything is in the `default` tenant of Permit.
 
 ## Let other admins change the settings
@@ -217,7 +232,7 @@ data.
 
 | In Strapi | In Permit |
 | --- | --- |
-| Strapi starts, or you save a setting | Adds missing resources, actions, attributes and roles |
+| Strapi starts, or you save a setting other than the ReBAC settings | Adds missing resources, actions, attributes and roles |
 | User created or changed | Sets the email address, the user name, the selected fields and the role |
 | User deleted | Deletes the user |
 | Role created or renamed | Creates or renames the role |
@@ -230,7 +245,7 @@ data.
   the name of a field of the Strapi user, such as `username` or `companyId`.
 - A user whose change or deletion Permit did not answer is synced again every minute, also after a
   restart. Roles are synced again when Strapi starts, when a role changes and when you save a
-  setting.
+  setting other than the ReBAC settings.
 - Entries are not sent again. After an outage, use **Sync Instances**, and delete the instances in
   Permit that you deleted in Strapi.
 - The selected fields are read from Strapi for each check, so a change of them counts at once. A
@@ -239,6 +254,9 @@ data.
 - Bulk database calls such as `updateMany` and direct SQL are not noticed. Neither is a role or a
   relation of a user that you change from the other entry, such as the members of a team. Use **Sync
   All Users** after them.
+- Entries that your code creates or deletes with `strapi.db.query` instead of `strapi.documents` are
+  not noticed either. Use **Sync Instances** for new ones, and delete the instances of deleted ones
+  in Permit.
 
 ### Copies and imports
 
@@ -259,7 +277,7 @@ connect with environment variables instead.
 
 | Problem | What to do |
 | --- | --- |
-| 403 for a signed-in user | Look for the check in the [Audit Log](https://docs.permit.io/how-to/use-audit-logs/types-and-filtering/) of Permit. If it was denied, grant the action or use **Sync All Users**. If there is none, Strapi's own permissions refused the request |
+| 403 for a signed-in user | Look for the check in the [Audit Log](https://docs.permit.io/how-to/use-audit-logs/types-and-filtering/) of Permit. If it was denied, grant the action or use **Sync All Users**. If there is none, Strapi's own permissions refused the request, or the plugin refused a submitted value |
 | 503 "Authorization unavailable" | Read the reason in the Strapi log. Check that the PDP runs, and that it uses the environment of the API key |
 | 400 "Invalid key" for a relation | The user needs `find` on the related type, in Strapi and in Permit |
 | Rules on attributes never match | Use your own PDP. The Cloud PDP does not support them |
@@ -269,12 +287,13 @@ connect with environment variables instead.
 | A role is missing in Permit | Read the reason in the Strapi log. Its type may only have the letters a to z, digits, hyphens and underscores, and cannot be the key of a resource |
 | A user has no email address in Permit | Permit does not accept the address. Access works without it |
 
-To log every synchronization, set `PERMIT_STRAPI_DEBUG=true`.
+To log every synchronization and the fields with refused values, set `PERMIT_STRAPI_DEBUG=true`.
 
 ## Upgrade from 1.x
 
-Your settings keep working. Upgrade a test application first, because you may have to grant more in
-Permit.
+Your settings keep working, except for a PDP URL that is not a full `http://` or `https://` address.
+Signed-in users then get a 503 until you connect again on the settings page. Upgrade a test
+application first, because you may have to grant more in Permit.
 
 1. Update to Strapi 5.67 and Node.js 22.18 or later.
 2. Run `npm install @permitio/permit-strapi@2` and `npm run build`, and start Strapi.
@@ -296,8 +315,8 @@ until you move the permissions in Permit:
    Instances**, and assign the instance roles to the users again.
 3. Delete `blog` when you no longer need it. Keep it if there is a type `api::blog.blog`.
 
-To avoid the gap, create `blog_post` with its actions and permissions in Permit before you upgrade.
-The plugin keeps what it finds and adds what is missing.
+To avoid the gap for role permissions, create `blog_post` with its actions and permissions in Permit
+before you upgrade. The plugin keeps what it finds and adds what is missing.
 
 ### Other changes
 
@@ -305,13 +324,15 @@ The plugin keeps what it finds and adds what is missing.
 | --- | --- |
 | Permit also decides about GraphQL, populated relations and your own routes | Grant these actions |
 | Single types have a resource in Permit | Grant their actions, or turn their protection off |
-| Creates and updates are checked with the submitted values | Test your rules on attributes with them |
+| For types with selected fields, creates and updates are checked with the submitted values | Test your rules on attributes with them |
 | A request without a decision from Permit gets a 503 | Monitor your PDP |
 | Filtered lists have no `total` and no `pageCount`, and lists of types with ReBAC are filtered too | Do not count pages in your client |
 | The settings page needs the permission **Manage Permit settings** | Grant it to the admin roles that need it |
 | The creator role is off until you turn it on | Turn on **Assign a role to the creator** for each type that needs it |
 | A selected relation to several entries is sent as `<field>Ids`, a list of IDs | Update the rules that use it |
 | Private fields are not sent, and big integers are sent as numbers | Update the rules that use them |
+| A JSON value with an `id` is sent as it is, not as `<field>Id` | Update the rules that use the field |
+| Types that you turned off in 1.x have no permissions left in Permit | Grant the permissions again when you turn protection on |
 | Deleting a role or turning protection off deletes nothing in Permit | Delete it there yourself |
 
 ## Links

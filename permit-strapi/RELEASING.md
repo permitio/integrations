@@ -36,7 +36,9 @@ Only stable versions can be released.
    git push origin permit-strapi-v2.0.1
    ```
 
-5. Approve the `npm` deployment in the workflow run. Its summary shows the SHA-256 of the archive.
+5. Check that the commit of the workflow run is the one you tagged on
+   [`main`](https://github.com/permitio/integrations/commits/main), then approve the `npm`
+   deployment. The summary of the run shows the SHA-256 of the archive.
 
 The Strapi Marketplace shows the newest version on npm by itself.
 
@@ -69,8 +71,8 @@ this repository. The trusted publisher is added right before the first tag.
 3. **npm trusted publisher.** Add it only when the first release is ready to tag: a new
    publisher [expires][expiry] without a successful publish within 2 days, approval included. Then it
    has to be deleted and added again. As an owner of the package, open its
-   [settings](https://www.npmjs.com/package/@permitio/permit-strapi/access) and add a GitHub Actions
-   publisher:
+   [settings](https://www.npmjs.com/package/@permitio/permit-strapi/access), remove any other
+   publisher first, and add a GitHub Actions publisher:
 
    | Field                | Value                        |
    | -------------------- | ---------------------------- |
@@ -84,8 +86,7 @@ this repository. The trusted publisher is added right before the first tag.
    `npm stage publish`, and the upload fails. `npm dist-tag` is not needed. npm doesn't check the
    values when you save them, so compare them with this table.
 
-After the first release from this repository has worked, remove the publisher for
-`permitio/permit-strapi`. Under "Publishing access", select "Require two-factor authentication and
-disallow tokens".
+After the first release from this repository has worked, select "Require two-factor
+authentication and disallow tokens" under "Publishing access".
 
 [expiry]: https://docs.npmjs.com/trusted-publishers#trusted-publisher-configuration-expiry

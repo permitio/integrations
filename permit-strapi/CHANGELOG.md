@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0] · Unreleased
+## [2.0.0] · 2026-12-22
 
 Permit now decides through Strapi's own authorization. See the [upgrade guide][upgrade] before you
 install this version.

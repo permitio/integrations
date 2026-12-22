@@ -244,11 +244,10 @@ data.
 - Two things always follow Strapi: who has a role that exists in Strapi, and user attributes with
   the name of a field of the Strapi user, such as `username` or `companyId`.
 - When you remove a selected field from the Strapi user, use **Sync All Users** to clear its
-  attribute in Permit. Do that before you save the user attributes again, because the plugin then
-  forgets the field, and you have to delete the attribute in Permit yourself.
+  attribute in Permit. If the field comes back later, select it again.
 - **Sync All Users** also says how many users in Permit have a key like `strapi-<user id>` but are
-  not in Strapi. The Strapi log has their keys. They stay in Permit, because they can belong to
-  another site. Delete them there if they do not.
+  not in Strapi. The Strapi log has their keys, at most 100 for each sync. They stay in Permit,
+  because they can belong to another site. Delete them there if they do not.
 - A user whose change or deletion Permit did not answer is synced again every minute, also after a
   restart. Roles are synced again when Strapi starts, when a role changes and when you save a
   setting other than the ReBAC settings.
@@ -306,12 +305,10 @@ application first, because you may have to grant more in Permit.
    signed-in users lose access to these types until you do.
 2. Update to Strapi 5.67 and Node.js 22.18 or later.
 3. Run `npm install @permitio/permit-strapi@2` and `npm run build`, and start Strapi.
-4. Select **Sync All Users** on the settings page, before you save any user attributes there. For
-   every user in Strapi, the attributes in Permit that come from fields of the Strapi user then
-   match your mappings.
+4. Select **Sync All Users** on the settings page. For every user in Strapi, the attributes in
+   Permit that come from fields of the Strapi user then match your mappings.
 5. Delete in Permit what is left: the users that the sync reports, if they are not from another
-   site, and attributes of fields that you had deselected before you removed them from the Strapi
-   user.
+   site, and attributes of fields that the Strapi user no longer has, if the sync left them.
 6. If you use ReBAC, finish the renamed resources, as described below.
 
 ### Renamed resources

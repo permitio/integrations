@@ -130,6 +130,18 @@ describe('fields', () => {
     expect(saved.body).toEqual(user);
   });
 
+  it('neither shows nor accepts a user field that the schema no longer has', async () => {
+    const { host } = setup({ userAttributeMappings: ['region', 'gone'] });
+    const shown = { status: 200, body: { mappings: ['region'] } };
+    await expect(callRoute(host, 'GET /user-attribute-mappings')).resolves.toEqual(shown);
+    await callRoute(host, 'POST /user-attribute-mappings', { mappings: ['region'] });
+    expect(host.stored.get('formerUserFields')).toEqual(['gone']);
+    await expect(callRoute(host, 'GET /user-attribute-mappings')).resolves.toEqual(shown);
+    const mappings = ['region', 'gone'];
+    const answer = await callRoute(host, 'POST /user-attribute-mappings', { mappings });
+    expect(answer).toEqual(outdated);
+  });
+
   it.each([[undefined], ['region'], [['password']], [['unknown']], [['region', 'region']], [[7]]])(
     'refuses the user mappings %j',
     async (mappings) => {

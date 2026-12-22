@@ -50,7 +50,7 @@ function describeNotInStrapi(count: number | null): string {
     ? '1 user in Permit is not in Strapi. Delete it in Permit if it is not from another site. ' +
         'The Strapi log has its key.'
     : `${count} users in Permit are not in Strapi. Delete them in Permit if they are not from ` +
-        'another site. The Strapi log has their keys.';
+        'another site. The Strapi log has up to 100 of their keys.';
 }
 
 /** Turns the counts of a sync into a message. Only a sync of everything is shown as a success. */

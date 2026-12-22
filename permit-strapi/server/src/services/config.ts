@@ -2,14 +2,18 @@ import type { Strapi } from '#server/strapi';
 import { isMappable } from '#server/utils/attributes';
 import { type Connection, parseConnection } from '#server/utils/connection';
 import { debugLog } from '#server/utils/logger';
+import { isSameJson } from '#server/utils/same-json';
 
 /** How long an instance can act on settings that another instance has changed. */
 const SNAPSHOT_TTL_MS = 5000;
+
+const USER_UID = 'plugin::users-permissions.user';
 
 const KEYS = {
   connection: 'config',
   excluded: 'excludedResources',
   userFields: 'userAttributeMappings',
+  formerUserFields: 'formerUserFields',
   resourceFields: 'resourceAttributeMappings',
   rebac: 'rebacConfig',
   instanceRoles: 'rebacInstanceRoles',
@@ -35,8 +39,11 @@ export interface Settings {
   readonly excluded: readonly string[];
   /** User fields sent to Permit as user attributes. */
   readonly userFields: readonly string[];
-  /** The same list as it is stored, also with fields that the schema no longer has. */
-  readonly storedUserFields: readonly string[];
+  /**
+   * Names of user fields that were selected before, or that the schema no longer has. They are never
+   * sent. Permit can still have their attributes until a complete sync of the users.
+   */
+  readonly formerUserFields: readonly string[];
   /** Fields sent to Permit as resource attributes, by content type UID. */
   readonly resourceFields: Readonly<Record<string, readonly string[]>>;
   /** By content type UID. */
@@ -66,6 +73,12 @@ function storedConnection(value: unknown): Settings['connection'] {
   return { ...connection, source: 'store' };
 }
 
+/** Lists the names that are stored in either list, without the ones that are selected. */
+const withoutSelected = (
+  { stored, former }: { stored: string[]; former: string[] },
+  selected: readonly string[],
+) => [...new Set([...former, ...stored])].filter((name) => !selected.includes(name));
+
 const configService = ({ strapi }: { strapi: Strapi }) => {
   const store = () => strapi.store({ type: 'plugin', name: 'permit-strapi' });
   const read = (key: string) => store().get({ key });
@@ -82,23 +95,35 @@ const configService = ({ strapi }: { strapi: Strapi }) => {
     return storedConnection(await read(KEYS.connection));
   }
 
+  async function readUserFields() {
+    const [stored, former] = await Promise.all([
+      read(KEYS.userFields),
+      read(KEYS.formerUserFields),
+    ]);
+    return {
+      stored: asList(stored, KEYS.userFields),
+      former: asList(former, KEYS.formerUserFields),
+    };
+  }
+
   async function load(): Promise<Settings> {
-    const [connection, excluded, userFields, resourceFields, rebac, instanceRoles] =
+    const [connection, excluded, storedUserFields, resourceFields, rebac, instanceRoles] =
       await Promise.all([
         readConnection(),
         read(KEYS.excluded),
-        read(KEYS.userFields),
+        readUserFields(),
         read(KEYS.resourceFields),
         read(KEYS.rebac),
         read(KEYS.instanceRoles),
       ]);
     const mappableFields = (uid: string, fields: unknown, key: string) =>
       asList(fields, key).filter((field) => isMappable(strapi, uid, field));
+    const userFields = mappableFields(USER_UID, storedUserFields.stored, KEYS.userFields);
     return {
       connection,
       excluded: asList(excluded, KEYS.excluded),
-      userFields: mappableFields('plugin::users-permissions.user', userFields, KEYS.userFields),
-      storedUserFields: asList(userFields, KEYS.userFields),
+      userFields,
+      formerUserFields: withoutSelected(storedUserFields, userFields),
       resourceFields: Object.fromEntries(
         Object.entries(asRecord(resourceFields, KEYS.resourceFields)).map(([uid, fields]) => [
           uid,
@@ -122,6 +147,15 @@ const configService = ({ strapi }: { strapi: Strapi }) => {
   async function save(key: string, value: unknown) {
     await write(() => store().set({ key, value }));
     debugLog(strapi, `[permit-strapi] Saved ${key}`);
+  }
+
+  let userFieldsChange: Promise<unknown> = Promise.resolve();
+
+  /** Runs changes of the user fields one after another, because each one reads them first. */
+  async function changeUserFields(change: () => Promise<void>) {
+    const result = userFieldsChange.then(change);
+    userFieldsChange = result.catch(() => {});
+    await result;
   }
 
   return {
@@ -159,8 +193,32 @@ const configService = ({ strapi }: { strapi: Strapi }) => {
       await save(KEYS.excluded, uids);
     },
 
+    /** Keeps the names that are no longer selected, for the next sync of the users. */
     async saveUserFields(fields: string[]) {
-      await save(KEYS.userFields, fields);
+      await changeUserFields(async () => {
+        const current = await readUserFields();
+        const former = withoutSelected(current, fields);
+        // First, so that no name is lost when Strapi stops in between.
+        if (!isSameJson(former, current.former)) await save(KEYS.formerUserFields, former);
+        await save(KEYS.userFields, fields);
+      });
+    },
+
+    /**
+     * Forgets former user fields, once no user in Permit has their attributes. One that comes back
+     * to the schema then has to be selected again.
+     */
+    async forgetUserFields(names: readonly string[]) {
+      await changeUserFields(async () => {
+        const { stored, former } = await readUserFields();
+        const keptFormer = former.filter((name) => !names.includes(name));
+        // One that can be selected may have been selected again during the sync.
+        const kept = stored.filter(
+          (name) => !names.includes(name) || isMappable(strapi, USER_UID, name),
+        );
+        if (keptFormer.length < former.length) await save(KEYS.formerUserFields, keptFormer);
+        if (kept.length < stored.length) await save(KEYS.userFields, kept);
+      });
     },
 
     async saveResourceFields(fields: Record<string, string[]>) {

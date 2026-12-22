@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Attribute, Entity, Role } from '#server/strapi';
+import { callRoute } from '#server/test/controller';
 import { createEnvironment } from '#server/test/environment';
 import { createHost, type HostOptions, ROLE, USER } from '#server/test/host';
 import { connectionError, permitApiError } from '#server/test/permit';
@@ -320,6 +321,19 @@ describe('syncUser', () => {
 const many = (count: number, changes = {}) =>
   Array.from({ length: count }, (_, index) => createUser(index + 1, changes));
 
+/** Permit has the attribute of a selected field that the schema no longer has. */
+async function setupTeam() {
+  const context = setup(many(2, { region: 'eu' }), {
+    userAttributeMappings: ['region', 'team'],
+  });
+  await context.users.syncAllUsers();
+  context.host.stored.set('userAttributeMappings', ['region', 'team']);
+  for (const id of [1, 2]) {
+    Object.assign(context.inPermit(id)?.attributes ?? {}, { team: 'blue', clearance: 'high' });
+  }
+  return { ...context, config: context.host.service('config') };
+}
+
 function addToPermit({ permit }: ReturnType<typeof setup>, ...keys: string[]) {
   for (const key of keys) {
     const user = { key, email: `${key}@example.com`, first_name: 'Jane', attributes: {} };
@@ -603,6 +617,87 @@ describe('syncAllUsers', () => {
       permit.api.users.bulkUserReplace.mockRejectedValue(permitApiError(401, 'UNAUTHORIZED'));
       const result = { synced: 0, failed: 3, total: 3, notInStrapi: null };
       await expect(users.syncAllUsers()).resolves.toEqual(result);
+    });
+  });
+
+  describe('a selected field that the schema no longer has', () => {
+    const TEAM: Attribute = { type: 'string' };
+
+    it('is cleared after the settings are saved, and then forgotten', async () => {
+      const { config, users, inPermit } = await setupTeam();
+      await config.saveUserFields(['region']);
+      await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 2, failed: 0 });
+      const attributes = { region: 'eu', clearance: 'high', strapiId: 1 };
+      expect(inPermit(1)?.attributes).toEqual(attributes);
+
+      // From now on, an attribute with this name was added in Permit.
+      Object.assign(inPermit(1)?.attributes ?? {}, { team: 'added' });
+      await users.syncAllUsers();
+      expect(inPermit(1)?.attributes).toEqual({ ...attributes, team: 'added' });
+    });
+
+    it('is remembered when the sync fails for a user, and cleared by the next one', async () => {
+      const { permit, config, users, inPermit } = await setupTeam();
+      await config.saveUserFields(['region']);
+      const refusal = permitApiError(422, 'VALIDATION_ERROR');
+      permit.api.users.bulkUserReplace.mockRejectedValue(refusal);
+      permit.api.users.sync.mockRejectedValue(refusal);
+      await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 0, failed: 2 });
+      expect((await config.getSettings()).formerUserFields).toEqual(['team']);
+
+      permit.api.users.bulkUserReplace.mockReset();
+      permit.api.users.sync.mockReset();
+      permit.api.users.sync.mockImplementation(async ({ key, attributes = {} }) => {
+        Object.assign(permit.state.users.get(key) ?? {}, { attributes });
+        return {};
+      });
+      permit.api.users.bulkUserReplace.mockRejectedValue(refusal);
+      await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 2, failed: 0 });
+      expect(inPermit(2)?.attributes).not.toHaveProperty('team');
+      expect((await config.getSettings()).formerUserFields).toEqual([]);
+    });
+
+    it('is remembered when the list of users in Permit was incomplete', async () => {
+      const { permit, config, users } = await setupTeam();
+      const { list } = permit.api.users;
+      const read = list.getMockImplementation();
+      list.mockImplementationOnce(async (paging) => {
+        const { data = [] } = (await read?.(paging)) ?? {};
+        return { data, total_count: data.length + 1 };
+      });
+      await expect(users.syncAllUsers()).resolves.toMatchObject({ synced: 2, notInStrapi: null });
+      expect((await config.getSettings()).formerUserFields).toEqual(['team']);
+    });
+
+    it('is remembered when the sync stops', async () => {
+      const { permit, config, users } = await setupTeam();
+      permit.api.users.list.mockRejectedValueOnce(permitApiError(500, 'FAILED'));
+      await users.syncAllUsers();
+      expect((await config.getSettings()).formerUserFields).toEqual(['team']);
+    });
+
+    it.each([
+      [
+        'a save',
+        async ({ config }: Awaited<ReturnType<typeof setupTeam>>) =>
+          config.saveUserFields(['region']),
+      ],
+      [
+        'a complete sync',
+        async ({ users }: Awaited<ReturnType<typeof setupTeam>>) => users.syncAllUsers(),
+      ],
+    ])('is not selected or sent when it comes back after %s', async (_name, act) => {
+      const context = await setupTeam();
+      const { host, change, users, inPermit } = context;
+      await act(context);
+      Object.assign(host.strapi.contentTypes[USER]?.attributes ?? {}, { team: TEAM });
+      change(1, { team: 'red' });
+      // The next load of the settings sees the schema of the restarted application.
+      await context.config.saveExcluded([]);
+      const mappings = await callRoute(host, 'GET /user-attribute-mappings');
+      expect(mappings.body).toEqual({ mappings: ['region'] });
+      await users.syncAllUsers();
+      expect(inPermit(1)?.attributes).not.toHaveProperty('team');
     });
   });
 

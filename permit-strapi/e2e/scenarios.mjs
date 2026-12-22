@@ -322,6 +322,10 @@ const restarted = (app) => ({
     const { attributes } = await must('GET', `/users/${user}`);
     assert.equal(attributes.team, 'blue');
     await must('PATCH', `/users/${user}`, { attributes: { ...attributes, clearance: 'high' } });
+    const { mappings } = await settings('GET', '/user-attribute-mappings');
+    assert.deepEqual(mappings, ['region', 'company']);
+    // Saving must not make the plugin forget the field before the sync.
+    await settings('POST', '/user-attribute-mappings', { mappings });
     assert.deepEqual(await settings('POST', '/sync-users'), syncedUsers(4));
     const { team: _team, ...others } = attributes;
     const kept = { ...others, clearance: 'high' };

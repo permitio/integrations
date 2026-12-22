@@ -50,6 +50,7 @@ interface Wanted {
 /** What Strapi decides in Permit. The other attributes and roles are made by hand and stay. */
 interface Ownership {
   fields: readonly string[];
+  formerFields: readonly string[];
   attributes: ReadonlySet<string>;
   roles: ReadonlySet<string>;
 }
@@ -179,19 +180,19 @@ const usersService = ({ strapi }: { strapi: Strapi }) => {
    * Every attribute a user field can have in Permit, mapped now or not. So the value of a field that
    * is no longer mapped goes away, and so do the private fields that 1.0.1 could send.
    *
-   * @param stored - The stored mapping. It can have fields that are gone from the schema.
+   * @param former - Fields that were mapped before. The schema may no longer have them.
    */
-  function ownedAttributes(stored: readonly string[]): Set<string> {
-    const fields = [...Object.keys(strapi.contentTypes[USER_UID]?.attributes ?? {}), ...stored];
+  function ownedAttributes(former: readonly string[]): Set<string> {
+    const fields = [...Object.keys(strapi.contentTypes[USER_UID]?.attributes ?? {}), ...former];
     return new Set(['strapiId', ...fields.flatMap((name) => [name, `${name}Id`, `${name}Ids`])]);
   }
 
   async function readOwnership(): Promise<Ownership> {
-    const [{ userFields: fields, storedUserFields }, roles] = await Promise.all([
+    const [{ userFields: fields, formerUserFields: formerFields }, roles] = await Promise.all([
       settings(),
       plugin().service('roles').getStrapiKeys(),
     ]);
-    return { fields, attributes: ownedAttributes(storedUserFields), roles };
+    return { fields, formerFields, attributes: ownedAttributes(formerFields), roles };
   }
 
   function wantedOf(user: User, fields: readonly string[]): Wanted {
@@ -406,6 +407,9 @@ const usersService = ({ strapi }: { strapi: Strapi }) => {
       if (isComplete) {
         notInStrapi = unknown.size;
         reportNotInStrapi([...unknown]);
+        if (synced === total) {
+          await plugin().service('config').forgetUserFields(owned.formerFields);
+        }
       } else {
         strapi.log.warn(
           '[permit-strapi] Could not check for users in Permit that are not in Strapi: the list ' +

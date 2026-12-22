@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ARTICLE, CONNECTION, contentType, createHost, type HostOptions } from '#server/test/host';
 
-const KEY_COUNT = 6;
+const KEY_COUNT = 7;
 
 function setup(options: HostOptions = {}) {
   const host = createHost(options);
@@ -32,7 +32,7 @@ describe('getSettings', () => {
       connection: null,
       excluded: [],
       userFields: [],
-      storedUserFields: [],
+      formerUserFields: [],
       resourceFields: {},
       rebac: {},
       instanceRoles: {},
@@ -56,7 +56,7 @@ describe('getSettings', () => {
       connection: { ...CONNECTION, source: 'store' },
       excluded: [ARTICLE],
       userFields: ['region'],
-      storedUserFields: ['region', 'password', 'gone'],
+      formerUserFields: ['password', 'gone'],
       resourceFields: { [ARTICLE]: ['title'], 'api::x.x': [] },
       rebac,
       instanceRoles,
@@ -177,7 +177,7 @@ describe('saving', () => {
       connection: { ...CONNECTION, source: 'store' },
       excluded: [ARTICLE],
       userFields: ['region'],
-      storedUserFields: ['region'],
+      formerUserFields: [],
       resourceFields: { [ARTICLE]: ['title'] },
       rebac,
       instanceRoles: { [ARTICLE]: [{ key: 'owner', name: 'Owner' }] },
@@ -192,6 +192,49 @@ describe('saving', () => {
     ]);
     await settings.deleteConnection();
     expect((await settings.getSettings()).connection).toBeNull();
+  });
+
+  it('remembers the user fields that are no longer selected, until they are forgotten', async () => {
+    const { settings } = setup({ stored: { userAttributeMappings: ['gone', 'region'] } });
+    const fields = async () => {
+      const { userFields, formerUserFields } = await settings.getSettings();
+      return [userFields, formerUserFields];
+    };
+    await settings.saveUserFields(['username']);
+    await expect(fields()).resolves.toEqual([['username'], ['gone', 'region']]);
+    await settings.saveUserFields(['region']);
+    await expect(fields()).resolves.toEqual([['region'], ['gone', 'username']]);
+    await settings.forgetUserFields(['gone']);
+    await expect(fields()).resolves.toEqual([['region'], ['username']]);
+  });
+
+  it('forgets a selected user field only when it cannot be selected any more', async () => {
+    const { settings, stored } = setup({
+      stored: { userAttributeMappings: ['gone', 'region'], formerUserFields: ['region'] },
+    });
+    await settings.forgetUserFields(['gone', 'region']);
+    expect(stored.get('userAttributeMappings')).toEqual(['region']);
+    expect(stored.get('formerUserFields')).toEqual([]);
+  });
+
+  it.each([['before'], ['after']])(
+    'loses no user field when they are saved right %s others are forgotten',
+    async (when) => {
+      const { settings, stored } = setup({ stored: { userAttributeMappings: ['gone', 'region'] } });
+      const forget = () => settings.forgetUserFields(['gone']);
+      const save = () => settings.saveUserFields(['username']);
+      await Promise.all(when === 'before' ? [save(), forget()] : [forget(), save()]);
+      expect(stored.get('userAttributeMappings')).toEqual(['username']);
+      expect(stored.get('formerUserFields')).toEqual(['region']);
+    },
+  );
+
+  it('saves user fields after an earlier save failed', async () => {
+    const { settings, stored, store } = setup();
+    store.set.mockRejectedValueOnce(new Error('database is down'));
+    await expect(settings.saveUserFields(['region'])).rejects.toThrow('database is down');
+    await settings.saveUserFields(['username']);
+    expect(stored.get('userAttributeMappings')).toEqual(['username']);
   });
 
   it('does not keep a load that a save has overtaken', async () => {

@@ -45,7 +45,7 @@ describe('describeSync', () => {
       { synced: 5, failed: 0, total: 5, notInStrapi: 2 },
       'warning',
       'Synced 5 of 5 users. 2 users in Permit are not in Strapi. Delete them in Permit if they ' +
-        'are not from another site. The Strapi log has their keys.',
+        'are not from another site. The Strapi log has up to 100 of their keys.',
     ],
     [
       { synced: 0, failed: 0, total: 0, notInStrapi: 1 },

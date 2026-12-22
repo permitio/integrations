@@ -12,7 +12,7 @@ release.
 
    ```bash
    cd permit-fastmcp
-   uv version 0.2.1
+   uv version 0.2.2
    ```
 
 2. Merge the pull request once its checks pass.
@@ -22,9 +22,9 @@ release.
    ```bash
    git switch main
    git pull --ff-only
-   .github/scripts/check-release-tag.sh permit-fastmcp permit-fastmcp-v0.2.1
-   git tag permit-fastmcp-v0.2.1
-   git push origin permit-fastmcp-v0.2.1
+   .github/scripts/check-release-tag.sh permit-fastmcp permit-fastmcp-v0.2.2
+   git tag permit-fastmcp-v0.2.2
+   git push origin permit-fastmcp-v0.2.2
    ```
 
 4. Check that the commit of the workflow run is the one you tagged on

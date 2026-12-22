@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 (2026-12-22)
+
+Adds a `NOTICE` file, which credits [Eunomia](https://github.com/whataboutyou-ai/eunomia): early
+versions of the middleware (0.1.x) were adapted from it. The license is still Apache-2.0, and the
+code is the same as in 0.2.1.
+
 ## 0.2.1 (2026-12-22)
 
 The package moved to

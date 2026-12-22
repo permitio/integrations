@@ -1,0 +1,78 @@
+{
+  "name": "@permitio/permit-prisma",
+  "version": "0.1.0",
+  "description": "Prisma extension for integrating Permit.io authorization (RBAC, ABAC, ReBAC) into your Prisma application.",
+  "keywords": [
+    "@prisma/client",
+    "abac",
+    "authorization",
+    "extension",
+    "permit",
+    "permitio",
+    "prisma",
+    "rbac",
+    "rebac"
+  ],
+  "homepage": "https://github.com/permitio/integrations/tree/main/permit-prisma#readme",
+  "bugs": {
+    "url": "https://github.com/permitio/integrations/issues"
+  },
+  "license": "MIT",
+  "author": "Permit.io, Ltd.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/permitio/integrations.git",
+    "directory": "permit-prisma"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "type": "module",
+  "imports": {
+    "#src/*": "./dist/*",
+    "#integration/*": "./test/integration/*"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.config.json",
+    "lint": "oxlint --deny-warnings",
+    "format": "oxfmt --write .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:integration": "prisma generate --config test/integration/prisma.config.ts && prisma db push --config test/integration/prisma.config.ts && npm run build && tsc -p tsconfig.integration.json && vitest run --config vitest.integration.config.ts"
+  },
+  "dependencies": {
+    "permitio": "^3.0.0",
+    "winston": "^3.19.0"
+  },
+  "devDependencies": {
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
+    "@types/node": "26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "prisma": "7.10.1",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "@prisma/client": "^6.0.0 || ^7.0.0"
+  },
+  "overrides": {
+    "effect": "3.22.6",
+    "mysql2": "3.25.0"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "packageManager": "npm@11.21.3"
+}

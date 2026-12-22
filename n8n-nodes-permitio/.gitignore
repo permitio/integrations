@@ -1,0 +1,27 @@
+node_modules
+.DS_Store
+.tmp
+tmp
+dist
+npm-debug.log*
+yarn.lock
+.vscode/launch.json
+
+# Local secrets and credentials
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.tfstate*
+.npmrc
+.pypirc
+*.credentials.json
+
+# Packages and test output
+*.tsbuildinfo
+*.tgz
+*.log
+coverage/
+candidate/

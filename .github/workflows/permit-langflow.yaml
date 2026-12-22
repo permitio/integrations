@@ -1,0 +1,302 @@
+name: permit-langflow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'permit-langflow/**'
+      - '.github/workflows/permit-langflow.yaml'
+  pull_request:
+    paths:
+      - 'permit-langflow/**'
+      - '.github/workflows/permit-langflow.yaml'
+  # permit-langflow-publish.yaml runs every job here on the tagged commit before it builds. There
+  # github.event_name is `push` and the ref is a tag: the jobs that serve a pull request
+  # (dependency review) and the advisory coverage report skip.
+  workflow_call:
+
+concurrency:
+  # A new push to a PR cancels that PR's superseded run. Pushes to main get a group per commit,
+  # so no merge's run is cancelled or replaced while queued.
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+    working-directory: permit-langflow
+
+# Every setup-uv step installs the uv pinned in pyproject.toml's dev group, as uv.lock locks it
+# (version-file), and none caches: this workflow runs inside the release, and a poisoned cache
+# entry must not reach it.
+jobs:
+  audit:
+    name: Locked dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          enable-cache: false
+      # Installs only pip-audit, then audits every locked package, the dev tools included, by
+      # hash. The script holds the advisories it ignores; permit-langflow-publish.yaml runs it
+      # on the runtime dependencies alone.
+      - name: Audit the lockfile before installing the package's dependencies
+        run: scripts/audit-deps.sh --all-groups
+
+  # The runtime dependencies at the lowest versions pyproject.toml allows, on the oldest and the
+  # newest supported Python: what a consumer who already has the floors keeps. Dependabot never
+  # raises a floor, so only this job sees an advisory against one.
+  floor-audit:
+    name: Floor dependency audit (Python ${{ matrix.python }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11.5', '3.14']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          enable-cache: false
+      - name: Audit the lowest allowed runtime dependencies
+        env:
+          PYTHON: ${{ matrix.python }}
+        run: scripts/audit-deps.sh --floor "$PYTHON"
+
+  # Every hook in this folder's .pre-commit-config.yaml on every file: ruff check and format, ty,
+  # uv lock --check, the pre-commit-hooks file checks, shellcheck and shfmt. prek itself needs
+  # only the locked dev group; the ruff and ty hooks run through `uv run --locked`, which syncs
+  # .venv to the project and its dependencies first, so ty checks against the real ones.
+  pre-commit:
+    name: prek (lint, format and types)
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          python-version: '3.14'
+          enable-cache: false
+      - name: Run prek
+        run: uv run --locked --only-dev prek run --all-files --show-diff-on-failure --color=always
+
+  # The locked dependencies on each supported Python, under coverage.
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # python-version sets UV_PYTHON, so every uv command below runs on that interpreter.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          python-version: ${{ matrix.python }}
+          enable-cache: false
+      - name: Install the locked dependencies
+        run: uv sync --locked
+      - name: Run pytest under coverage
+        run: uv run --locked --no-sync coverage run -m pytest -q
+      # Each artifact holds a directory named after it, so the report job's merged download
+      # keeps one directory per artifact. coverage_data, not .coverage ([tool.coverage.run]).
+      - name: Collect the coverage data
+        env:
+          ARTIFACT: permit-langflow-coverage-py${{ matrix.python }}
+        run: |
+          mkdir -p "coverage-artifacts/$ARTIFACT"
+          mv coverage_data.* "coverage-artifacts/$ARTIFACT/"
+      - name: Upload the coverage data
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: permit-langflow-coverage-py${{ matrix.python }}
+          path: permit-langflow/coverage-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+
+  # The ranges in pyproject.toml, not uv.lock, because the ranges are what a consumer's
+  # installer sees. floor: every direct dependency at the lowest version pyproject.toml allows
+  # (--resolution lowest-direct). latest: what a fresh install gets today. --no-sources and
+  # --exclude-newer false resolve as a consumer does: the published metadata ignores
+  # [tool.uv.sources], and the publish-age cooldown in [tool.uv] applies only to uv.lock.
+  compatibility:
+    name: Compatibility (Python ${{ matrix.python }}, ${{ matrix.deps }})
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.11', '3.12', '3.13', '3.14']
+        deps: [floor, latest]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # activate-environment creates .venv on the leg's Python and puts it on PATH, so
+      # `uv pip` installs into it and `python` runs from it.
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+          enable-cache: false
+      - name: Install the dependencies
+        env:
+          DEPS: ${{ matrix.deps }}
+        run: |
+          resolve=(--no-sources --exclude-newer false)
+          case "$DEPS" in
+            floor)
+              uv pip compile --quiet "${resolve[@]}" --python "$(command -v python)" \
+                --resolution lowest-direct pyproject.toml -o "$RUNNER_TEMP/floor.txt"
+              uv pip install "${resolve[@]}" . --group dev -c "$RUNNER_TEMP/floor.txt"
+              ;;
+            latest)
+              uv pip install "${resolve[@]}" . --group dev
+              ;;
+            *)
+              echo "::error title=Unknown dependency set::$DEPS"
+              exit 1
+              ;;
+          esac
+      - name: Show the installed packages
+        run: uv pip list
+      - name: Run pytest
+        run: python -m pytest -q
+
+  build:
+    name: Build and install the wheel
+    needs: audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          enable-cache: false
+      - name: Build the sdist and the wheel
+        run: uv build --no-sources
+      # The release's build job runs the same check on the files it publishes.
+      - name: Check the wheel and sdist contents
+        run: uv run --no-project python scripts/check_dist_contents.py dist
+      - name: Install the wheel in a clean venv and import it
+        working-directory: ${{ runner.temp }}
+        env:
+          DIST: ${{ github.workspace }}/permit-langflow/dist
+        run: |
+          uv venv --python 3.14 clean-venv
+          VIRTUAL_ENV=clean-venv uv pip install "$DIST"/*.whl
+          clean-venv/bin/python -c 'import permit_langflow; print(permit_langflow.__all__)'
+          clean-venv/bin/python -m permit_langflow
+
+  # The package's line coverage, combined from the test jobs, in the job summary. It is
+  # advisory and never fails the run.
+  coverage-report:
+    name: Coverage report
+    needs: test
+    # !cancelled(), not always(): a cancelled run has no report worth a runner.
+    if: ${{ !cancelled() && github.ref_type != 'tag' }}
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          working-directory: permit-langflow
+          version-file: uv.lock
+          python-version: '3.14'
+          enable-cache: false
+      # The coverage group alone: the version uv.lock pins, which wrote the data.
+      - name: Install coverage
+        run: uv sync --locked --only-group coverage
+      # NODE_OPTIONS: the unzip library download-artifact v8.0.2 bundles still calls the
+      # deprecated Buffer() constructor (actions/download-artifact#484).
+      - name: Download the coverage data
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        env:
+          NODE_OPTIONS: --disable-warning=DEP0005
+        with:
+          pattern: permit-langflow-coverage-*
+          path: permit-langflow/coverage-artifacts
+          merge-multiple: true
+      - name: Write the coverage summary
+        run: |
+          uv run --locked --only-group coverage coverage combine coverage-artifacts/*/
+          uv run --locked --only-group coverage coverage report
+          {
+            echo '## Line coverage'
+            echo
+            uv run --locked --only-group coverage coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # The dependencies a pull request adds or changes, against GitHub's advisory database, which
+  # the audit of the lock file as a whole cannot tell apart from the ones already there. No PR
+  # comment: that would need pull-requests: write, which the release does not grant the jobs it
+  # calls.
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Dependency review
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: never
+          # The orjson advisories of this severity that scripts/audit-deps.sh ignores, for the same
+          # reason: no fixed release. Remove them here and there together.
+          allow-ghsas: GHSA-x24x-6cph-g679, GHSA-gxwc-9pfr-x84p, GHSA-8w9h-qcf8-jg86

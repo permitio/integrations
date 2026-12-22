@@ -1,0 +1,21 @@
+node_modules/
+dist/
+coverage/
+*.tgz
+
+# Credentials and local environment files. .env.example holds placeholders only.
+.env*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*
+
+# Local databases of the examples
+*.db
+
+.DS_Store
+
+# The Prisma Client the integration tests generate
+test/integration/generated/

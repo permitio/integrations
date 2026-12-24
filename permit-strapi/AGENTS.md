@@ -13,7 +13,8 @@
   still says what the plugin does. npm and the Strapi Marketplace show it, so use absolute links.
 - The workflows are `../.github/workflows/permit-strapi*.yaml`. After editing one, or a script in
   `scripts/`, run `node --test scripts/*.test.mjs`. Pin actions by full SHA and disable persisted
-  checkout credentials.
+  checkout credentials. CI and the weekly scan, `scripts/security-scan.sh`, share
+  `scripts/audit.sh`.
 - Keep API keys, JWTs, webhooks and other credentials out of code, logs and test fixtures.
   Never use production data for development. [Report security issues privately](../SECURITY.md).
 - Keep version changes and publishing separate from routine development. See

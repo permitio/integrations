@@ -7,9 +7,10 @@ out="${RUNNER_TEMP:?Set RUNNER_TEMP to an empty temporary directory}"
 if [[ $# == 1 ]]; then
   # The published direct runtime dependency is pinned. Resolve its transitive packages
   # from scratch, without the development lockfile or the host application's peer packages.
+  # CI gives the archive that it built, and the weekly scan only package.json.
   out="$out/consumer"
   mkdir -p "$out"
-  tar -xOzf "$1" package/package.json |
+  if [[ $1 == *.tgz ]]; then tar -xOzf "$1" package/package.json; else cat "$1"; fi |
     jq -e 'select(.name == "@permitio/permit-strapi" and .dependencies.permitio != null)
       | {dependencies}' >"$out/package.json"
   yq 'del(.overrides, .patchedDependencies)' pnpm-workspace.yaml >"$out/pnpm-workspace.yaml"
@@ -27,13 +28,15 @@ cp pnpm-lock.yaml "$scan/"
 trivy fs --scanners vuln --pkg-types library --list-all-pkgs --include-dev-deps \
   --format json --output "$trivy_report" --ignorefile /dev/null --ignore-unfixed=false "$scan"
 
-if ! jq -e '
+# pnpm exits 1 on findings, and also on some errors.
+if ! jq -e --argjson status "$status" '
   .error == null and (.advisories | type == "object") and
+  ($status == 0 or ($status == 1 and (.advisories | length > 0))) and
   (.metadata.totalDependencies | type == "number" and . > 0) and
   (.metadata.vulnerabilities | [.critical,.high,.moderate,.low] |
     all(type == "number" and . >= 0)) and
   ((.advisories | length > 0) == ([.metadata.vulnerabilities[]] | add > 0))
-' "$pnpm_report" >/dev/null || [[ $status -gt 1 ]]; then
+' "$pnpm_report" >/dev/null; then
   echo 'pnpm audit did not report a complete package scan.' >&2
   exit 2
 fi

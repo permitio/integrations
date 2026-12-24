@@ -297,10 +297,24 @@ jobs:
                   "format": "pnpm-audit",
                   "group": "Packages",
                   "title": "permit-strapi",
+                  "scope": "pnpm audit",
                   "job": "permit-strapi",
                   "step": "reports",
                   "names": "locked latest",
                   "file": "{env.RUNNER_TEMP}/reports/security-permit-strapi/pnpm-audit-{name}.json"
+                },
+                {
+                  "type": "report",
+                  "format": "trivy",
+                  "group": "Packages",
+                  "title": "permit-strapi",
+                  "scope": "Trivy",
+                  "job": "permit-strapi",
+                  "step": "reports",
+                  "names": "locked latest",
+                  "file": "{env.RUNNER_TEMP}/reports/security-permit-strapi/trivy-{name}.json",
+                  "targets": { "pnpm-lock.yaml": "pnpm" },
+                  "packages": { "pnpm": ["permitio"] }
                 }
               ]
             }

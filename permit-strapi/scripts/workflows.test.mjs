@@ -126,6 +126,24 @@ test('the upload is skipped only when npm has the tested archive', (context) => 
   assert.match(upload(`echo sha512-${digest}`), /already has this archive/u);
 });
 
+test('R&D hears of a failed push to main and of every release, whichever job fails', () => {
+  for (const [{ jobs }, message] of [
+    [ci, 'slack-ci'],
+    [publish, 'slack-release'],
+  ]) {
+    const { notify, ...others } = jobs;
+    assert.equal(notify.uses, `./.github/workflows/${message}.yaml`);
+    assert.deepEqual(notify.needs, Object.keys(others));
+    assert.deepEqual(notify.permissions, {});
+    assert.ok(Object.values(others).every(({ needs = [] }) => !needs.includes('notify')));
+  }
+  assert.equal(publish.jobs.notify.if, 'always()');
+  assert.match(ci.jobs.notify.if, /^always\(\) && github\.event_name == 'push' && /u);
+  for (const result of ['failure', 'cancelled']) {
+    assert.ok(ci.jobs.notify.if.includes(`contains(needs.*.result, '${result}')`));
+  }
+});
+
 test('a manual verification cannot publish or run scripts from the release archive', () => {
   assert.deepEqual(verify.permissions, { contents: 'read' });
   assert.deepEqual(verify.jobs.verify.permissions, { actions: 'read', contents: 'read' });
@@ -203,10 +221,79 @@ test('an empty, incomplete or failed scan cannot pass as a clean audit', (contex
   assert.equal(check({ scans: [] }).status, 2);
   assert.equal(check({ scans: [{ ...packages, Packages: [] }] }).status, 2);
   assert.equal(check({ report: { error: 'Unavailable' } }).status, 2);
+  assert.equal(check({ status: 1 }).status, 2);
   assert.equal(check({ status: 2 }).status, 2);
   const vulnerabilities = [{ Severity: 'HIGH', FixedVersion: '1.2.3' }];
   assert.equal(check({ scans: [{ ...packages, Vulnerabilities: vulnerabilities }] }).status, 1);
   metadata.vulnerabilities.high = 1;
   assert.equal(check({}).status, 2);
   assert.equal(check({ status: 1, report: { metadata, advisories: { id: {} } } }).status, 1);
+});
+
+test('the weekly scan keeps each report and fails only when a scan did not complete', (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'plugin-scan-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  // `failing` is the scan and the command that fails, such as `latest install`.
+  function scan({ failing = '', high = 0 }) {
+    const out = mkdtempSync(join(directory, 'out-'));
+    const vulnerabilities = { critical: 0, high, moderate: 0, low: 0 };
+    const { status } = run(
+      `answer() {
+        local scan=locked
+        [[ $PWD != */consumer ]] || scan=latest
+        [[ $FAILING != "$scan $1" ]] || return 1
+        jq --arg scan "$scan" '. + {$scan}' <<<"$2"
+      }
+      pnpm() {
+        answer "$1" "$REPORT" || return
+        if [[ $1 == install ]]; then
+          [[ $pnpm_config_minimum_release_age == 0 ]] && touch pnpm-lock.yaml
+        else
+          return "$STATUS"
+        fi
+      }
+      trivy() {
+        until [[ $1 == --output ]]; do shift; done
+        answer trivy "$SCAN" >"$2" || return
+      }
+      export -f answer pnpm trivy
+      scripts/security-scan.sh "$OUT"`,
+      {
+        OUT: out,
+        RUNNER_TEMP: directory,
+        FAILING: failing,
+        STATUS: String(high),
+        REPORT: JSON.stringify({
+          advisories: high ? { id: {} } : {},
+          metadata: { totalDependencies: 1, vulnerabilities },
+        }),
+        SCAN: JSON.stringify({
+          SchemaVersion: 2,
+          Results: [{ Type: 'pnpm', Target: 'pnpm-lock.yaml', Packages: [{ Name: 'permitio' }] }],
+        }),
+      },
+    );
+    function complete(name) {
+      return ['pnpm-audit', 'trivy'].every((scanner) => {
+        const report = readFileSync(join(out, `${scanner}-${name}.json`), 'utf8');
+        return report !== '' && JSON.parse(report).scan === name;
+      });
+    }
+    return { status, complete };
+  }
+  for (const high of [0, 1]) {
+    const { status, complete } = scan({ high });
+    assert.equal(status, 0);
+    assert.ok(complete('locked') && complete('latest'));
+  }
+  for (const [name, other, commands] of [
+    ['locked', 'latest', ['audit', 'trivy']],
+    ['latest', 'locked', ['install', 'audit', 'trivy']],
+  ]) {
+    for (const command of commands) {
+      const { status, complete } = scan({ failing: `${name} ${command}` });
+      assert.equal(status, 2, `${name} ${command}`);
+      assert.ok(complete(other), `${name} ${command}`);
+    }
+  }
 });

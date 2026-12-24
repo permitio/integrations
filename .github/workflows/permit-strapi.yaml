@@ -40,3 +40,17 @@ jobs:
         with:
           fail-on-severity: high
           comment-summary-in-pr: on-failure
+
+  notify:
+    name: Tell R&D
+    needs: [candidate, dependency-review]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    uses: ./.github/workflows/slack-ci.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      name: permit-strapi
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

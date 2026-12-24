@@ -27,9 +27,14 @@ package's own `.pre-commit-config.yaml` adds its checks, which prek runs from in
 
 In CI, `.github/workflows/repository.yaml` runs on every pull request and every push to `main`: the
 secret scan, the spelling check, the workflow checks, and osv-scanner on every lockfile. osv-scanner
-also runs every Monday, and a failed Monday run is posted to Slack. To ignore an advisory that has no
-fix yet, add it to an `osv-scanner.toml` next to the lockfile, with a reason and an end date.
-`.github/workflows/<folder>.yaml` runs one package's checks when its folder or its workflow changes.
+also runs every Monday. To ignore an advisory that has no fix yet, add it to an `osv-scanner.toml`
+next to the lockfile, with a reason and an end date. `.github/workflows/<folder>.yaml` runs one
+package's checks when its folder or its workflow changes.
+
+A failed Monday run is posted to Slack with
+[slack-notify](https://github.com/permitio/actions/tree/main/slack-notify), in one message that lists
+the findings of every lockfile. To change it, edit `config` in the `notify` job; the action's README
+describes the options. With `dry-run: true` the action builds the message without posting it.
 
 ## Adding a package
 

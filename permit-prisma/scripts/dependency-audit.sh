@@ -27,17 +27,10 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 
-# npm audit exits 1 both on findings and on errors, so the JSON decides which.
-npm audit --package-lock-only --json >"${work}/npm.json" 2>"${work}/npm.err" || true
-if ! jq -e '.metadata.dependencies.total' "${work}/npm.json" >/dev/null 2>&1; then
-  did_not_complete "npm audit returned no report: $(jq -r '.error.summary // empty' \
-    "${work}/npm.json" 2>/dev/null) $(tr '\n' ' ' <"${work}/npm.err")"
-fi
+# It says itself why it did not complete.
+"$(dirname "$0")/npm-audit.sh" "${work}/npm.json" || (($? != 2)) || exit 2
 npm_packages=$(jq '.metadata.dependencies.total' "${work}/npm.json")
 npm_findings=$(jq '.metadata.vulnerabilities.total' "${work}/npm.json")
-if ((npm_packages == 0)); then
-  did_not_complete "npm audit read no package from ${LOCKFILE}."
-fi
 
 # osv-scanner exits 0 with no finding, 1 with findings, and anything else when it
 # did not complete.

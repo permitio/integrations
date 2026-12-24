@@ -29,7 +29,9 @@ version published less than 7 days ago (install a newer security fix with
 Run them in this folder. CI (`.github/workflows/permit-prisma.yaml`) runs all of them on every pull
 request that changes the folder, with the tests on Node.js 22.13.0, 24 and 26 and on the lowest
 supported Prisma (6.0.0). It also checks the packed package as a user would install it
-(`scripts/check-package.sh`) and audits the lockfile (`scripts/dependency-audit.sh`).
+(`scripts/check-package.sh`) and audits the lockfile (`scripts/dependency-audit.sh`). Once a week,
+`.github/workflows/security.yaml` audits both lockfiles and what an install of the published package
+resolves to that day (`scripts/security-scan.sh <new-folder>`).
 
 Source files import each other through `#src/` (package.json `imports`), never by relative path.
 Unit tests sit next to the code they test, as `*.test.ts`.

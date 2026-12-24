@@ -79,6 +79,8 @@ jobs:
     name: Dependency scan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      exit-code: ${{ steps.report.outputs.exit-code }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -99,9 +101,28 @@ jobs:
       # advisories to ignore in it.
       - name: Scan every lockfile for known vulnerabilities
         run: '"$RUNNER_TEMP/osv-scanner" scan source --recursive .'
+      # A second scan, because one scan prints either the table above or the JSON that the notify job
+      # reads.
+      - name: Write the report for Slack
+        id: report
+        if: failure() && github.event_name == 'schedule'
+        run: |
+          code=0
+          "$RUNNER_TEMP/osv-scanner" scan source --recursive --all-packages --format json . \
+            >"$RUNNER_TEMP/osv.json" || code=$?
+          echo "exit-code=$code" >>"$GITHUB_OUTPUT"
+      - name: Keep the report for the notify job
+        if: failure() && github.event_name == 'schedule'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dependency-scan
+          path: ${{ runner.temp }}/osv.json
+          if-no-files-found: ignore
+          retention-days: 1
 
   # A scheduled run has no pull request to show its result on. A separate job, so that it also
   # reports a scan that timed out, and the webhook never reaches the job that runs the scanner.
+  # One message for the whole repository: each finding in it names its lockfile.
   notify:
     name: Report a failed weekly scan
     needs: dependencies
@@ -110,41 +131,53 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
+      # A scan that stopped early left no report, and the message says so.
+      - name: Download the report
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dependency-scan
+          path: ${{ runner.temp }}/scan
       - name: Post to Slack
+        id: post
+        if: always()
+        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
+        with:
+          webhook-url: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
+          message: security-scan
+          needs: ${{ toJSON(needs) }}
+          config: |
+            {
+              "title": "Weekly dependency scan",
+              "list-by": "package",
+              "parts": [
+                {
+                  "type": "report",
+                  "format": "osv-scanner",
+                  "title": "Dependency scan",
+                  "job": "dependencies",
+                  "file": "{env.RUNNER_TEMP}/scan/osv.json",
+                  "exit-code": "{needs.dependencies.outputs.exit-code}"
+                }
+              ]
+            }
+      # The action sets its output `outcome` in every run in which it starts. Without one nothing was
+      # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other
+      # text from outside. curl reads the URL from a pipe, because other processes can read its
+      # command line.
+      - name: Post that the message was not posted
+        if: always() && steps.post.outputs.outcome == ''
         env:
           WEBHOOK: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
-          SECRET_NAME: PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL
-          CHECK_NAME: Dependency scan
-          RESULT: ${{ needs.dependencies.result }}
+          TEXT: >-
+            :rotating_light: Dependency scan failed in ${{ github.repository }}. The weekly run found
+            a vulnerable dependency or could not finish.
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          # read drops a line break that was saved with the secret.
-          read -r webhook <<<"$WEBHOOK"
-          if [[ -z $webhook ]]; then
-            echo "::error title=Slack not configured::$SECRET_NAME is not set, so nobody was told that the weekly scan failed."
-            exit 1
-          fi
-          if [[ ! $webhook =~ ^https://hooks\.slack\.com/services/[A-Za-z0-9_/-]+$ ]]; then
-            echo "::error title=Slack post failed::$SECRET_NAME is not an https://hooks.slack.com/services/ URL."
-            exit 1
-          fi
-          jq --null-input \
-            --arg title ":rotating_light: $CHECK_NAME failed in $GITHUB_REPOSITORY" \
-            --arg detail "The weekly run found a vulnerable dependency or could not finish. Job result: $RESULT." \
-            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            '{
-              text: $title,
-              blocks: [
-                {type: "header", text: {type: "plain_text", text: $title, emoji: true}},
-                {type: "section", text: {type: "mrkdwn", text: "\($detail) <\($run)|View the run>"}}
-              ]
-            }' >"$RUNNER_TEMP/slack.json"
-          # curl reads the URL from a pipe, because other processes can read its command line.
-          if ! curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
-            --header 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/slack.json" \
-            --config <(printf 'url = "%s"\n' "$webhook") --output /dev/null; then
-            echo "::error title=Slack post failed::Slack did not accept the message. Check $SECRET_NAME."
-            exit 1
-          fi
+          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
+            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+              --header 'Content-Type: application/json' --data-binary @- \
+              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null
 
   secrets:
     name: Secret scan

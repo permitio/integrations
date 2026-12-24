@@ -1,15 +1,12 @@
 name: Repository checks
 
 # Runs for every change: a secret can land in any package, a new advisory can affect any lockfile,
-# and these checks take seconds. The weekly run only scans the dependencies, to find advisories
-# published while nothing changes here, and reports a failure to Slack.
+# and these checks take seconds. security.yaml scans every week, for what is published while nothing
+# changes here.
 on:
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: '23 6 * * 1' # Mondays at 06:23 UTC
-  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
@@ -25,7 +22,6 @@ defaults:
 jobs:
   workflows:
     name: Workflow checks
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -35,14 +31,10 @@ jobs:
           persist-credentials: false
       - name: Install verified actionlint binary
         run: |
-          actionlint_url=https://github.com/rhysd/actionlint/releases/download/v1.7.12
-          curl --fail --silent --show-error --location --max-time 60 \
-            "$actionlint_url/actionlint_1.7.12_linux_amd64.tar.gz" \
-            --output "$RUNNER_TEMP/actionlint.tar.gz"
-          printf '%s  %s\n' \
-            '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8' \
-            "$RUNNER_TEMP/actionlint.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP" actionlint
+          release=https://github.com/rhysd/actionlint/releases/download/v1.7.12
+          .github/scripts/install-release-binary.sh "$release/actionlint_1.7.12_linux_amd64.tar.gz" \
+            8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 \
+            actionlint "$RUNNER_TEMP"
       - name: Validate workflow behavior and shell scripts
         run: '"$RUNNER_TEMP/actionlint"'
       - name: Inspect workflow security with online audits
@@ -50,10 +42,12 @@ jobs:
         with:
           version: 1.33.1
           advanced-security: false
+      # The Slack posts of every workflow, the scans of security.yaml and the accepted advisories.
+      - name: Test the scripts and the Slack posts
+        run: node --test '.github/scripts/*.test.mjs'
 
   typos:
     name: Spelling
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -63,14 +57,11 @@ jobs:
           persist-credentials: false
       - name: Install verified typos binary
         run: |
-          typos_url=https://github.com/crate-ci/typos/releases/download/v1.53.0
-          curl --fail --silent --show-error --location --max-time 60 \
-            "$typos_url/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz" \
-            --output "$RUNNER_TEMP/typos.tar.gz"
-          printf '%s  %s\n' \
-            'e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681' \
-            "$RUNNER_TEMP/typos.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/typos.tar.gz" -C "$RUNNER_TEMP" ./typos
+          release=https://github.com/crate-ci/typos/releases/download/v1.53.0
+          .github/scripts/install-release-binary.sh \
+            "$release/typos-v1.53.0-x86_64-unknown-linux-musl.tar.gz" \
+            e9f7ad767336661a22b4977e929bdb8fef3d3d1ddb630e0cace651058e762681 \
+            ./typos "$RUNNER_TEMP"
       - name: Check spelling with .typos.toml
         run: '"$RUNNER_TEMP/typos" --format brief .'
 
@@ -79,109 +70,25 @@ jobs:
     name: Dependency scan
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    outputs:
-      exit-code: ${{ steps.report.outputs.exit-code }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # permit-prisma.yaml pins the same version. Dependabot updates neither.
+      # security.yaml and permit-prisma.yaml pin the same version. Dependabot updates none of them.
       - name: Install verified osv-scanner binary
         run: |
-          osv_url=https://github.com/google/osv-scanner/releases/download/v2.7.1
-          curl --fail --silent --show-error --location --max-time 120 \
-            "$osv_url/osv-scanner_linux_amd64" \
-            --output "$RUNNER_TEMP/osv-scanner"
-          printf '%s  %s\n' \
-            'fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8' \
-            "$RUNNER_TEMP/osv-scanner" | sha256sum --check
-          chmod +x "$RUNNER_TEMP/osv-scanner"
+          .github/scripts/install-release-binary.sh \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
+            osv-scanner "$RUNNER_TEMP"
       # Also fails when a lockfile can't be read. An osv-scanner.toml next to a lockfile lists the
       # advisories to ignore in it.
       - name: Scan every lockfile for known vulnerabilities
         run: '"$RUNNER_TEMP/osv-scanner" scan source --recursive .'
-      # A second scan, because one scan prints either the table above or the JSON that the notify job
-      # reads.
-      - name: Write the report for Slack
-        id: report
-        if: failure() && github.event_name == 'schedule'
-        run: |
-          code=0
-          "$RUNNER_TEMP/osv-scanner" scan source --recursive --all-packages --format json . \
-            >"$RUNNER_TEMP/osv.json" || code=$?
-          echo "exit-code=$code" >>"$GITHUB_OUTPUT"
-      - name: Keep the report for the notify job
-        if: failure() && github.event_name == 'schedule'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: dependency-scan
-          path: ${{ runner.temp }}/osv.json
-          if-no-files-found: ignore
-          retention-days: 1
-
-  # A scheduled run has no pull request to show its result on. A separate job, so that it also
-  # reports a scan that timed out, and the webhook never reaches the job that runs the scanner.
-  # One message for the whole repository: each finding in it names its lockfile.
-  notify:
-    name: Report a failed weekly scan
-    needs: dependencies
-    if: always() && github.event_name == 'schedule' && needs.dependencies.result != 'success'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      # A scan that stopped early left no report, and the message says so.
-      - name: Download the report
-        continue-on-error: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: dependency-scan
-          path: ${{ runner.temp }}/scan
-      - name: Post to Slack
-        id: post
-        if: always()
-        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
-        with:
-          webhook-url: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
-          message: security-scan
-          needs: ${{ toJSON(needs) }}
-          config: |
-            {
-              "title": "Weekly dependency scan",
-              "list-by": "package",
-              "parts": [
-                {
-                  "type": "report",
-                  "format": "osv-scanner",
-                  "title": "Dependency scan",
-                  "job": "dependencies",
-                  "file": "{env.RUNNER_TEMP}/scan/osv.json",
-                  "exit-code": "{needs.dependencies.outputs.exit-code}"
-                }
-              ]
-            }
-      # The action sets its output `outcome` in every run in which it starts. Without one nothing was
-      # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other
-      # text from outside. curl reads the URL from a pipe, because other processes can read its
-      # command line.
-      - name: Post that the message was not posted
-        if: always() && steps.post.outputs.outcome == ''
-        env:
-          WEBHOOK: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
-          TEXT: >-
-            :rotating_light: Dependency scan failed in ${{ github.repository }}. The weekly run found
-            a vulnerable dependency or could not finish.
-          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
-            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
-              --header 'Content-Type: application/json' --data-binary @- \
-              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null
 
   secrets:
     name: Secret scan
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -192,14 +99,10 @@ jobs:
           fetch-depth: 0
       - name: Install verified gitleaks binary
         run: |
-          gitleaks_url=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
-          curl --fail --silent --show-error --location --max-time 60 \
-            "$gitleaks_url/gitleaks_8.30.1_linux_x64.tar.gz" \
-            --output "$RUNNER_TEMP/gitleaks.tar.gz"
-          printf '%s  %s\n' \
-            '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' \
-            "$RUNNER_TEMP/gitleaks.tar.gz" | sha256sum --check
-          tar -xzf "$RUNNER_TEMP/gitleaks.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          release=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
+          .github/scripts/install-release-binary.sh "$release/gitleaks_8.30.1_linux_x64.tar.gz" \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+            gitleaks "$RUNNER_TEMP"
       # A pull request scans only its own commits, so a finding on another branch can't fail it.
       # main scans its whole history.
       - name: Scan the pull request's commits for secrets
@@ -213,3 +116,17 @@ jobs:
       - name: Scan every commit on main for secrets
         if: github.event_name != 'pull_request'
         run: '"$RUNNER_TEMP/gitleaks" git --redact --verbose --log-opts=HEAD .'
+
+  notify:
+    name: Tell R&D
+    needs: [workflows, typos, dependencies, secrets]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    uses: ./.github/workflows/slack-ci.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      name: the repository
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

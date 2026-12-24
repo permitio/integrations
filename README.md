@@ -26,15 +26,19 @@ Install [prek](https://prek.j178.dev) and run `prek install` once. The root
 package's own `.pre-commit-config.yaml` adds its checks, which prek runs from inside its folder.
 
 In CI, `.github/workflows/repository.yaml` runs on every pull request and every push to `main`: the
-secret scan, the spelling check, the workflow checks, and osv-scanner on every lockfile. osv-scanner
-also runs every Monday. To ignore an advisory that has no fix yet, add it to an `osv-scanner.toml`
-next to the lockfile, with a reason and an end date. `.github/workflows/<folder>.yaml` runs one
-package's checks when its folder or its workflow changes.
+secret scan, the spelling check, the workflow checks, and osv-scanner on every lockfile. The
+workflow checks also test `.github/scripts` and the Slack posts of every workflow. To run those
+tests, install `jq` and `yq` and run `node --test '.github/scripts/*.test.mjs'`.
+`.github/workflows/<folder>.yaml` runs one package's checks when its folder or its workflow changes.
 
-A failed Monday run is posted to Slack with
-[slack-notify](https://github.com/permitio/actions/tree/main/slack-notify), in one message that lists
-the findings of every lockfile. To change it, edit `config` in the `notify` job; the action's README
-describes the options. With `dry-run: true` the action builds the message without posting it.
+`.github/workflows/security.yaml` scans the whole repository every Monday.
+[SECURITY.md](SECURITY.md) says what it scans, and how to accept an advisory that has no fix yet.
+
+The weekly scan, every release and a CI run that did not pass on `main` are posted to Slack with
+[slack-notify](https://github.com/permitio/actions/tree/main/slack-notify). All packages share the
+messages in `slack-ci.yaml` and `slack-release.yaml`. To change a message, edit its `config`; the
+action's README describes the options. With `dry-run: true` the action builds the message without
+posting it.
 
 ## Adding a package
 
@@ -45,6 +49,8 @@ describes the options. With `dry-run: true` the action builds the message withou
 3. Add the folder's package ecosystem to `.github/dependabot.yml`, and list the package in this
    README.
 4. Add `.github/workflows/<folder>-publish.yaml`, as described below.
+5. Copy the `notify` job of another package into both workflows, and add a job and a part of the
+   message to `.github/workflows/security.yaml`. The workflow checks fail without them.
 
 ## Releasing
 

@@ -204,6 +204,165 @@ jobs:
           overwrite: true
           retention-days: 1
 
+  # The jobs for the whole repository. Dependabot doesn't update what they install. repository.yaml
+  # pins the same versions, except for TruffleHog.
+  lockfiles:
+    name: Lockfiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      exit-code: ${{ steps.scan.outputs.exit-code }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install osv-scanner
+        run: |
+          .github/scripts/install-release-binary.sh \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
+            fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
+            osv-scanner "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: Scan every lockfile
+        id: scan
+        run: .github/scripts/scan-lockfiles.sh "$RUNNER_TEMP/reports/osv-scanner.json"
+      - name: Keep the report for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-lockfiles
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  workflows:
+    name: Workflows
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # zizmor publishes no file with checksums. This one is of the archive that its release workflow
+      # signed: gh attestation verify <archive> --repo zizmorcore/zizmor
+      - name: Install zizmor
+        run: |
+          release=https://github.com/zizmorcore/zizmor/releases/download/v1.33.1
+          .github/scripts/install-release-binary.sh \
+            "$release/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
+            3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43 \
+            zizmor "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      # With a token zizmor also runs the audits that ask GitHub, such as for an action with an
+      # advisory. Without --strict-collection it skips a workflow that it can't read.
+      - name: Scan the workflows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir "$RUNNER_TEMP/reports"
+          zizmor --format json --persona regular --strict-collection --no-exit-codes . \
+            >"$RUNNER_TEMP/reports/zizmor.json"
+      - name: Keep the report for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-workflows
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  history:
+    name: Secrets in the history
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write # uploads the findings to code scanning
+    outputs:
+      count: ${{ steps.scan.outputs.count }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          release=https://github.com/gitleaks/gitleaks/releases/download/v8.30.1
+          .github/scripts/install-release-binary.sh "$release/gitleaks_8.30.1_linux_x64.tar.gz" \
+            551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb \
+            gitleaks "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: Scan every commit
+        id: scan
+        run: .github/scripts/scan-history.sh "$RUNNER_TEMP/gitleaks.sarif"
+      - name: Upload the findings to code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: ${{ runner.temp }}/gitleaks.sarif
+          category: gitleaks
+
+  # Posts where the secrets are itself, because its log, outputs and artifacts are public.
+  verified-secrets:
+    name: Secrets that still work
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      verified: ${{ steps.scan.outputs.verified }}
+      locations: ${{ steps.post.outcome }}
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install TruffleHog
+        run: |
+          release=https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.2
+          .github/scripts/install-release-binary.sh \
+            "$release/trufflehog_3.100.2_linux_amd64.tar.gz" \
+            95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6 \
+            trufflehog "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: Try the secrets of every commit
+        id: scan
+        run: .github/scripts/scan-verified-secrets.sh "$RUNNER_TEMP/places.json"
+      - name: Post where the secrets are
+        id: post
+        if: always()
+        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
+        with:
+          webhook-url: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
+          message: verified-secrets
+          steps: ${{ toJSON(steps) }}
+          config: |
+            {
+              "file": "{env.RUNNER_TEMP}/places.json",
+              "format": "trufflehog",
+              "count": "{steps.scan.outputs.verified}"
+            }
+      # The action sets its output `outcome` in every run in which it starts. Without one nothing was
+      # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other
+      # text from outside. curl reads the URL from a pipe, because other processes can read its
+      # command line.
+      - name: Post that the message was not posted
+        if: always() && steps.post.outputs.outcome == ''
+        env:
+          WEBHOOK: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
+          TEXT: >-
+            :rotating_light: The search for secrets that still work in ${{ github.repository }} could
+            not post its result, so nobody knows whether there is one.
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
+            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+              --header 'Content-Type: application/json' --data-binary @- \
+              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null
+
   # One message for all of the jobs above. A job without a part in it is an alert when it fails.
   notify:
     name: Post to Slack
@@ -214,12 +373,24 @@ jobs:
       - permit-prisma
       - n8n-nodes-permitio
       - permit-strapi
+      - lockfiles
+      - workflows
+      - history
+      - verified-secrets
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read # the open pull requests of Dependabot
+      security-events: read # the code scanning alerts
+      vulnerability-alerts: read # the Dependabot alerts
     steps:
+      - name: Checkout code
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # A scan that stopped early left no report, and the message says so.
       - name: Download the reports
         id: reports
@@ -229,6 +400,40 @@ jobs:
         with:
           pattern: security-*
           path: ${{ runner.temp }}/reports
+      - name: List the accepted advisories
+        if: always()
+        run: .github/scripts/accepted-findings.py "$RUNNER_TEMP/accepted.json"
+      # These stay in this job, because everybody can read an artifact of a public repository, and
+      # only a maintainer sees the alerts.
+      - name: Read the open Dependabot alerts
+        id: dependabot-alerts
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/dependabot/alerts?state=open&per_page=100" \
+            >"$RUNNER_TEMP/dependabot-alerts.json"
+      - name: Read the open code scanning alerts
+        id: code-scanning-alerts
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open&per_page=100" \
+            >"$RUNNER_TEMP/code-scanning-alerts.json"
+      - name: List the open pull requests of Dependabot
+        id: dependabot-queue
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --app dependabot --state open --limit 200 \
+            --json number,title,url,createdAt >"$RUNNER_TEMP/dependabot-queue.json"
       - name: Post to Slack
         id: post
         if: always()
@@ -243,6 +448,7 @@ jobs:
               "title": "Weekly security scan",
               "post": "manual",
               "list-by": "package",
+              "accept": "{env.RUNNER_TEMP}/accepted.json",
               "parts": [
                 {
                   "type": "report",
@@ -325,6 +531,66 @@ jobs:
                   "file": "{env.RUNNER_TEMP}/reports/security-permit-strapi/trivy-{name}.json",
                   "targets": { "pnpm-lock.yaml": "pnpm" },
                   "packages": { "pnpm": ["permitio"] }
+                },
+                {
+                  "type": "report",
+                  "format": "osv-scanner",
+                  "group": "Whole repository",
+                  "title": "Every lockfile (osv-scanner)",
+                  "job": "lockfiles",
+                  "step": "reports",
+                  "file": "{env.RUNNER_TEMP}/reports/security-lockfiles/osv-scanner.json",
+                  "exit-code": "{needs.lockfiles.outputs.exit-code}"
+                },
+                {
+                  "type": "report",
+                  "format": "dependabot-alerts",
+                  "group": "Whole repository",
+                  "title": "Dependabot alerts",
+                  "step": "dependabot-alerts",
+                  "file": "{env.RUNNER_TEMP}/dependabot-alerts.json"
+                },
+                {
+                  "type": "report",
+                  "format": "code-scanning-alerts",
+                  "group": "Whole repository",
+                  "title": "Code scanning alerts (CodeQL)",
+                  "step": "code-scanning-alerts",
+                  "file": "{env.RUNNER_TEMP}/code-scanning-alerts.json",
+                  "covered-tools": ["gitleaks"]
+                },
+                {
+                  "type": "report",
+                  "format": "zizmor",
+                  "group": "Whole repository",
+                  "title": "Workflows (zizmor)",
+                  "job": "workflows",
+                  "step": "reports",
+                  "file": "{env.RUNNER_TEMP}/reports/security-workflows/zizmor.json"
+                },
+                {
+                  "type": "trufflehog",
+                  "group": "Whole repository",
+                  "title": "Secrets that still work (TruffleHog)",
+                  "job": "verified-secrets",
+                  "count": "{needs.verified-secrets.outputs.verified}",
+                  "locations": "{needs.verified-secrets.outputs.locations}",
+                  "when-not-posted": "Run TruffleHog in a clone to see where they are."
+                },
+                {
+                  "type": "gitleaks",
+                  "group": "Whole repository",
+                  "title": "Secrets in the history (gitleaks)",
+                  "job": "history",
+                  "count": "{needs.history.outputs.count}",
+                  "when-found": "They are in [code scanning]({run.repository-url}/security/code-scanning). Close each one there after you reviewed it."
+                },
+                {
+                  "type": "dependabot-queue",
+                  "group": "Whole repository",
+                  "title": "Open updates of Dependabot",
+                  "step": "dependabot-queue",
+                  "file": "{env.RUNNER_TEMP}/dependabot-queue.json"
                 }
               ]
             }

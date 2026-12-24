@@ -43,11 +43,13 @@ jobs:
     timeout-minutes: 5
     steps:
       # The action knows tags such as v1.2.3, and the tags here start with the package.
-      - name: Read the version from the tag
-        id: version
+      - name: Read the version from the tag and how the release ended
+        id: release
         env:
+          NEEDS: ${{ inputs.needs }}
           PACKAGE: ${{ inputs.package }}
           PROJECT: ${{ inputs.project }}
+          PUBLISH_JOB: ${{ inputs.publish-job }}
           REGISTRY: ${{ inputs.registry }}
         run: |
           version=${GITHUB_REF_NAME#"$PACKAGE-v"}
@@ -63,15 +65,29 @@ jobs:
           if [[ ${version%.post*} == *[a-z-]* ]]; then
             pre_release=true
           fi
+          passed=$(jq 'all(.result == "success")' <<<"$NEEDS")
+          published=$(jq -er --arg job "$PUBLISH_JOB" '.[$job].result' <<<"$NEEDS")
+          case $published in
+            success) advice='Check the release before anyone uses it.' ;;
+            skipped) advice='' ;;
+            *) advice="This version may be on $REGISTRY already, so check it before another try." ;;
+          esac
           {
+            echo "version=$version"
             echo "page=$page"
             echo "pre-release=$pre_release"
+            echo "passed=$passed"
+            echo "advice=$advice"
           } >>"$GITHUB_OUTPUT"
+      # Only a failed release gets its version from the step above. The action refuses to announce a
+      # version that is not the whole tag. `when-failed` replaces the action's own advice, so the
+      # step above repeats that.
       - name: Post to Slack
         id: post
         if: always()
         uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
         env:
+          NAME: ${{ steps.release.outputs.passed == 'true' && 'Release' || inputs.package }}
           PACKAGE: ${{ inputs.package }}
           REGISTRY: ${{ inputs.registry }}
         with:
@@ -81,11 +97,12 @@ jobs:
           steps: ${{ toJSON(steps) }}
           config: |
             {
-              "name": "Release",
-              "registry": "[{env.REGISTRY}]({steps.version.outputs.page})",
-              "pre-release": "{steps.version.outputs.pre-release}",
+              "name": "{env.NAME}",
+              "version": ${{ steps.release.outputs.passed == 'false' && '"{steps.release.outputs.version}"' || 'null' }},
+              "registry": "[{env.REGISTRY}]({steps.release.outputs.page})",
+              "pre-release": "{steps.release.outputs.pre-release}",
               "publish-job": "${{ inputs.publish-job }}",
-              "when-failed": "[How to release {env.PACKAGE}]({run.repository-url}/blob/main/{env.PACKAGE}/RELEASING.md)."
+              "when-failed": "[{steps.release.outputs.advice}]({steps.release.outputs.page}) [RELEASING.md]({run.repository-url}/blob/main/{env.PACKAGE}/RELEASING.md) says what to do when a job fails."
             }
       # The action sets its output `outcome` in every run in which it starts. Without one nothing was
       # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other

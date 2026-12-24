@@ -200,3 +200,18 @@ jobs:
           gh release create "$TAG" "$archive" candidate/sbom.cdx.json --verify-tag \
             --title "@permitio/permit-strapi $version" \
             --notes "[npm]($npm) | [Changelog]($changelog)"
+
+  notify:
+    name: Tell R&D
+    needs: [candidate, registry, publish, verify, attest, release]
+    if: always()
+    uses: ./.github/workflows/slack-release.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      package: permit-strapi
+      registry: npm
+      project: '@permitio/permit-strapi'
+      publish-job: publish
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

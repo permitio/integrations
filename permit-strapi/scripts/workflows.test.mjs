@@ -126,6 +126,24 @@ test('the upload is skipped only when npm has the tested archive', (context) => 
   assert.match(upload(`echo sha512-${digest}`), /already has this archive/u);
 });
 
+test('R&D hears of a failed push to main and of every release, whichever job fails', () => {
+  for (const [{ jobs }, message] of [
+    [ci, 'slack-ci'],
+    [publish, 'slack-release'],
+  ]) {
+    const { notify, ...others } = jobs;
+    assert.equal(notify.uses, `./.github/workflows/${message}.yaml`);
+    assert.deepEqual(notify.needs, Object.keys(others));
+    assert.deepEqual(notify.permissions, {});
+    assert.ok(Object.values(others).every(({ needs = [] }) => !needs.includes('notify')));
+  }
+  assert.equal(publish.jobs.notify.if, 'always()');
+  assert.match(ci.jobs.notify.if, /^always\(\) && github\.event_name == 'push' && /u);
+  for (const result of ['failure', 'cancelled']) {
+    assert.ok(ci.jobs.notify.if.includes(`contains(needs.*.result, '${result}')`));
+  }
+});
+
 test('a manual verification cannot publish or run scripts from the release archive', () => {
   assert.deepEqual(verify.permissions, { contents: 'read' });
   assert.deepEqual(verify.jobs.verify.permissions, { actions: 'read', contents: 'read' });

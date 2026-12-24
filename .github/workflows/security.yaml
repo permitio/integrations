@@ -151,7 +151,7 @@ jobs:
         with:
           package_json_file: n8n-nodes-permitio/package.json
           run_install: false
-      - name: Scan the dependencies
+      - name: Scan the dependencies and the version on npm
         working-directory: n8n-nodes-permitio
         run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
       - name: Keep the reports for the message
@@ -291,6 +291,15 @@ jobs:
                   "job": "n8n-nodes-permitio",
                   "step": "reports",
                   "file": "{env.RUNNER_TEMP}/reports/security-n8n-nodes-permitio/pnpm-audit.json"
+                },
+                {
+                  "type": "check",
+                  "group": "Packages",
+                  "title": "n8n's scan of n8n-nodes-permitio on npm",
+                  "job": "n8n-nodes-permitio",
+                  "step": "reports",
+                  "file": "{env.RUNNER_TEMP}/reports/security-n8n-nodes-permitio/n8n-scan.json",
+                  "found": "The latest version of n8n-nodes-permitio does not pass n8n's scanner"
                 },
                 {
                   "type": "report",

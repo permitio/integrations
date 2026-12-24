@@ -215,3 +215,18 @@ jobs:
           gh release create "$TAG" candidate/* --verify-tag --prerelease="$prerelease" \
             --title "@permitio/n8n-nodes-permitio $VERSION" \
             --notes "[npm]($npm) | [Changelog]($changelog)"
+
+  notify:
+    name: Tell R&D
+    needs: [tag, candidate, registry, publish, attest, verify, release]
+    if: always()
+    uses: ./.github/workflows/slack-release.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      package: n8n-nodes-permitio
+      registry: npm
+      project: '@permitio/n8n-nodes-permitio'
+      publish-job: publish
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

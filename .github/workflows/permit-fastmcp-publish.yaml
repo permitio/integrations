@@ -155,3 +155,18 @@ jobs:
           changelog=$GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/permit-fastmcp/CHANGELOG.md
           gh release create "$TAG" dist/* --verify-tag --title "permit-fastmcp $version" \
             --notes "[PyPI]($pypi) | [Changelog]($changelog)"
+
+  notify:
+    name: Tell R&D
+    needs: [test, build, publish, release]
+    if: always()
+    uses: ./.github/workflows/slack-release.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      package: permit-fastmcp
+      registry: PyPI
+      project: permit-fastmcp
+      publish-job: publish
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

@@ -288,6 +288,9 @@ uv run ruff format --check . && uv run ruff check . && uv run ty check
 uv run pytest
 ```
 
+Once a week, CI runs `scripts/security-scan.sh`. It looks for known vulnerabilities in the locked
+dependencies, and in the newest and the lowest versions that the package allows.
+
 ## License
 
 Apache-2.0. See [LICENSE](https://github.com/permitio/integrations/blob/main/permit-fastmcp/LICENSE)

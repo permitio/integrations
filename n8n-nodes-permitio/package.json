@@ -46,7 +46,7 @@
     "test:scripts": "node --test scripts/*.test.ts"
   },
   "devDependencies": {
-    "@n8n/scan-community-package": "1.7.0",
+    "@n8n/scan-community-package": "1.7.1",
     "@types/node": "20.19.43",
     "@vitest/coverage-v8": "5.1.2",
     "n8n-workflow": "3.6.1",

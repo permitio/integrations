@@ -198,8 +198,8 @@ importers:
   .:
     devDependencies:
       '@n8n/scan-community-package':
-        specifier: 1.7.0
-        version: 1.7.0(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
+        specifier: 1.7.1
+        version: 1.7.1(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
       '@types/node':
         specifier: 20.19.43
         version: 20.19.43
@@ -365,11 +365,14 @@ packages:
   '@n8n/constants@1.5.0':
     resolution: {integrity: sha512-Rm0VKtTxGJw++cKnMbdlVwUqqYH12no1E3PHBGITTywlcM5V5lb9pzSOw4qFa3ESwx71eHHf3e42CvSWQkL0eA==}
 
+  '@n8n/constants@1.5.1':
+    resolution: {integrity: sha512-NwZ/9JsG5R8GweDDV31E0XU89YyiAkYiQVzLAeFYTxZDZs4T3niejRN2HtvkPfWUjYx3WWnJpqje4UJU/kDgeg==}
+
   '@n8n/errors@1.5.0':
     resolution: {integrity: sha512-SiQZZITQfaS4zzs0dCbbZV5yb7X3HhFQd154sQo0kAAgosFCkb4RfYiCIJT/tHNj5zOM3fJPSPCSNzfkWLA7/A==}
 
-  '@n8n/eslint-plugin-community-nodes@1.7.0':
-    resolution: {integrity: sha512-PQpiUO6vcHT9MRwWD70q7rHRkpVHBayuZ3DT9u7s79FRqqgQe6jeBBB7+d0xaQhGrWeuOfM4EdugIrZ34uKN/w==}
+  '@n8n/eslint-plugin-community-nodes@1.7.1':
+    resolution: {integrity: sha512-c7ARlSEIXrJZgRJ0ItdhLdNA6AoiclLnfuKIfiLBPzMz1kWpQjtVBvTDjZe2aTZlAGmNFfi0BYkbYYIAaaD/Fg==}
     peerDependencies:
       eslint: 9.29.0
       n8n-workflow: ^2.36.0 || ^3.0.0
@@ -377,8 +380,8 @@ packages:
   '@n8n/expression-runtime@1.6.1':
     resolution: {integrity: sha512-pyLTIZTLEGDEcKHHhbPt9d3genv+zuSUk/q1RXuZIqA1iy3REH6BmkoyZuMwCjs9tKVB7CjdDxRa4RoYBz/evg==}
 
-  '@n8n/scan-community-package@1.7.0':
-    resolution: {integrity: sha512-o+RJxCl6Hwz+YDa9ZTR0Rn6dTRi+bH5VVsaHYr4wnuyHIJjaWk1jxlraWuHyGtD3Kb2Yom30NYYO0+GLWdMRtQ==}
+  '@n8n/scan-community-package@1.7.1':
+    resolution: {integrity: sha512-7PnSx9Udw36zJNBs3dW2IegGnLsGW4cby5N8f/KOXrH8QvUPsDlSFoYDEyGqSySADa9NpEV9haIErlUQCOMUnQ==}
     hasBin: true
 
   '@n8n/tournament@2.5.1':
@@ -387,8 +390,8 @@ packages:
   '@n8n/utils@2.6.1':
     resolution: {integrity: sha512-cicZfAHxKTkYKt9XXO/RnFlVD9EjVNrmfOvaqNqsyVSVtbO3uY666qSxSRHINVrsr1ZdTezUg6T0XvKmjYM4Ag==}
 
-  '@n8n/utils@2.7.0':
-    resolution: {integrity: sha512-c6C3jC4eSTiEbBHC2YgOITwH7qdE4gKXCrTzlnCCUfd8dTqdi41lc7dFmZySWQkkiP+wT54VfJ9eFIT6bjccqg==}
+  '@n8n/utils@2.7.1':
+    resolution: {integrity: sha512-z87MWAqWCWxe/cxwrZeaUoIhD/3kEYlaMFUUlJ1LM2hSPyeTTz8fpJP1875hKMFxvmM4814T/C0YI7twyMX2lw==}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
@@ -2451,14 +2454,16 @@ snapshots:
 
   '@n8n/constants@1.5.0': {}
 
+  '@n8n/constants@1.5.1': {}
+
   '@n8n/errors@1.5.0':
     dependencies:
       callsites: 3.1.0
 
-  '@n8n/eslint-plugin-community-nodes@1.7.0(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
+  '@n8n/eslint-plugin-community-nodes@1.7.1(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
-      '@n8n/constants': 1.5.0
-      '@n8n/utils': 2.7.0
+      '@n8n/constants': 1.5.1
+      '@n8n/utils': 2.7.1
       '@typescript-eslint/typescript-estree': 8.70.0(@typescript/typescript6@6.0.2)(supports-color@7.2.0)
       '@typescript-eslint/utils': 8.70.0(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(supports-color@7.2.0)
       change-case: 5.4.4
@@ -2493,10 +2498,10 @@ snapshots:
       transliteration: 2.3.5
       zod: 4.6.7
 
-  '@n8n/scan-community-package@1.7.0(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
+  '@n8n/scan-community-package@1.7.1(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
-      '@n8n/eslint-plugin-community-nodes': 1.7.0(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
-      '@n8n/utils': 2.7.0
+      '@n8n/eslint-plugin-community-nodes': 1.7.1(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
+      '@n8n/utils': 2.7.1
       '@typescript-eslint/parser': 8.70.0(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(supports-color@7.2.0)
       axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       eslint: 9.29.0(supports-color@7.2.0)
@@ -2526,9 +2531,9 @@ snapshots:
       nanoid: 3.3.18
       semver: 7.8.6
 
-  '@n8n/utils@2.7.0':
+  '@n8n/utils@2.7.1':
     dependencies:
-      '@n8n/constants': 1.5.0
+      '@n8n/constants': 1.5.1
       jssha: 3.3.1
       nanoid: 3.3.18
       semver: 7.8.6

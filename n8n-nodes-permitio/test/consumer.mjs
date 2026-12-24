@@ -163,9 +163,10 @@ async function verifyPackage(fixture) {
   assert.deepEqual([node.description.inputs, node.description.outputs], [['main'], ['main']]);
 
   const workflowApi = load('n8n-workflow');
-  // N8n 2.50 registers the evaluator when it starts. Other versions need no such step.
+  // Some n8n versions register the evaluator when they start. It is a dependency of n8n-workflow.
   if (workflowApi.Expression.registerLegacyEvaluator) {
-    workflowApi.Expression.registerLegacyEvaluator(load('@n8n/tournament').Tournament);
+    const { Tournament } = createRequire(load.resolve('n8n-workflow'))('@n8n/tournament');
+    workflowApi.Expression.registerLegacyEvaluator(Tournament);
   }
   verifyCredential(credential, workflowApi.Workflow);
   await verifyDecision(node, credential.name);

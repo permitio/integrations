@@ -190,16 +190,13 @@ overrides:
   tmp@0.2.4: 0.2.7
   vitest>@types/node:peer: '>=20'
 
-patchedDependencies:
-  n8n-workflow@3.6.1: 69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9
-
 importers:
 
   .:
     devDependencies:
       '@n8n/scan-community-package':
         specifier: 1.7.1
-        version: 1.7.1(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
+        version: 1.7.1(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
       '@types/node':
         specifier: 20.19.43
         version: 20.19.43
@@ -207,8 +204,8 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
       n8n-workflow:
-        specifier: 3.6.1
-        version: 3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+        specifier: 3.7.1
+        version: 3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       oxfmt:
         specifier: 0.83.0
         version: 0.83.0
@@ -362,9 +359,6 @@ packages:
   '@marijn/find-cluster-break@1.0.4':
     resolution: {integrity: sha512-Wy0V7+SGUjnF9/TkiM1hKVDPj7jKXduPNboMVtHTA8dySMURWqfg/JZ9E2Sq8JgSJmkl7k7Qe9FLeMSrSraWmQ==}
 
-  '@n8n/constants@1.5.0':
-    resolution: {integrity: sha512-Rm0VKtTxGJw++cKnMbdlVwUqqYH12no1E3PHBGITTywlcM5V5lb9pzSOw4qFa3ESwx71eHHf3e42CvSWQkL0eA==}
-
   '@n8n/constants@1.5.1':
     resolution: {integrity: sha512-NwZ/9JsG5R8GweDDV31E0XU89YyiAkYiQVzLAeFYTxZDZs4T3niejRN2HtvkPfWUjYx3WWnJpqje4UJU/kDgeg==}
 
@@ -377,18 +371,15 @@ packages:
       eslint: 9.29.0
       n8n-workflow: ^2.36.0 || ^3.0.0
 
-  '@n8n/expression-runtime@1.6.1':
-    resolution: {integrity: sha512-pyLTIZTLEGDEcKHHhbPt9d3genv+zuSUk/q1RXuZIqA1iy3REH6BmkoyZuMwCjs9tKVB7CjdDxRa4RoYBz/evg==}
+  '@n8n/expression-runtime@1.7.1':
+    resolution: {integrity: sha512-XhwqKPmA5CGyQsWIUm5sqIisSM9y7eRF+uEka8oQqM4rpkuKfFFmDim9tNx7QZnQhK09zfe+LMJAjeGXD7ydCA==}
 
   '@n8n/scan-community-package@1.7.1':
     resolution: {integrity: sha512-7PnSx9Udw36zJNBs3dW2IegGnLsGW4cby5N8f/KOXrH8QvUPsDlSFoYDEyGqSySADa9NpEV9haIErlUQCOMUnQ==}
     hasBin: true
 
-  '@n8n/tournament@2.5.1':
-    resolution: {integrity: sha512-Jf/swihzuBLRPq8jdDyUgI9lJw3r/DV1dz6KhXuQYIJTXf4aNjz3c5vvzDrGD5b/DBMY8WQ0eJP5owk7j60KOg==}
-
-  '@n8n/utils@2.6.1':
-    resolution: {integrity: sha512-cicZfAHxKTkYKt9XXO/RnFlVD9EjVNrmfOvaqNqsyVSVtbO3uY666qSxSRHINVrsr1ZdTezUg6T0XvKmjYM4Ag==}
+  '@n8n/tournament@2.6.0':
+    resolution: {integrity: sha512-Me06nB3V8Sx4cEC6idQjV3bdUYmDuzsBAVL2g+Qs+8BY5FUZQUJm/pEJEIihC2m2hwAXbvWdyz9OeaD/7HzGiw==}
 
   '@n8n/utils@2.7.1':
     resolution: {integrity: sha512-z87MWAqWCWxe/cxwrZeaUoIhD/3kEYlaMFUUlJ1LM2hSPyeTTz8fpJP1875hKMFxvmM4814T/C0YI7twyMX2lw==}
@@ -1770,10 +1761,10 @@ packages:
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
 
-  n8n-workflow@3.6.1:
-    resolution: {integrity: sha512-j7RKaStigD3H+AOBQPG653/yKQH7cplK3WkLswnYHDpbWWuaJ2qAEEFnIKGQINYjtzApZkMl/MvUqP1uBxIUjw==}
+  n8n-workflow@3.7.1:
+    resolution: {integrity: sha512-AD1Q6jqPJWi+n/SMAC0L4h2DYA4ZPRop0/TiQ5dvmL4HmdXOq/X+l+Q/S12optMNUjJhjj9aNdOIuxYs8PA2ig==}
     peerDependencies:
-      zod: 4.6.7
+      zod: ^4.6.7
 
   nan@2.30.0:
     resolution: {integrity: sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A==}
@@ -2452,15 +2443,13 @@ snapshots:
 
   '@marijn/find-cluster-break@1.0.4': {}
 
-  '@n8n/constants@1.5.0': {}
-
   '@n8n/constants@1.5.1': {}
 
   '@n8n/errors@1.5.0':
     dependencies:
       callsites: 3.1.0
 
-  '@n8n/eslint-plugin-community-nodes@1.7.1(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
+  '@n8n/eslint-plugin-community-nodes@1.7.1(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
       '@n8n/constants': 1.5.1
       '@n8n/utils': 2.7.1
@@ -2472,7 +2461,7 @@ snapshots:
       domhandler: 5.0.3
       eslint: 9.29.0(supports-color@7.2.0)
       fastest-levenshtein: 1.0.16
-      n8n-workflow: 3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
+      n8n-workflow: 3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7)
       pluralize: 8.0.0
       postcss: 8.5.35
       saxes: 6.0.0
@@ -2480,12 +2469,12 @@ snapshots:
       - supports-color
       - typescript
 
-  '@n8n/expression-runtime@1.6.1':
+  '@n8n/expression-runtime@1.7.1':
     dependencies:
       '@jitl/quickjs-wasmfile-release-sync': 0.32.0
       '@n8n/errors': 1.5.0
-      '@n8n/tournament': 2.5.1
-      '@n8n/utils': 2.6.1
+      '@n8n/tournament': 2.6.0
+      '@n8n/utils': 2.7.1
       isolated-vm: 7.0.3
       jmespath: 0.16.0
       js-base64: 3.7.8
@@ -2498,9 +2487,9 @@ snapshots:
       transliteration: 2.3.5
       zod: 4.6.7
 
-  '@n8n/scan-community-package@1.7.1(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
+  '@n8n/scan-community-package@1.7.1(debug@4.4.3(supports-color@7.2.0))(n8n-workflow@3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)':
     dependencies:
-      '@n8n/eslint-plugin-community-nodes': 1.7.1(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
+      '@n8n/eslint-plugin-community-nodes': 1.7.1(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(n8n-workflow@3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7))(supports-color@7.2.0)
       '@n8n/utils': 2.7.1
       '@typescript-eslint/parser': 8.70.0(@typescript/typescript6@6.0.2)(eslint@9.29.0(supports-color@7.2.0))(supports-color@7.2.0)
       axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -2518,18 +2507,11 @@ snapshots:
       - supports-color
       - tsrs
 
-  '@n8n/tournament@2.5.1':
+  '@n8n/tournament@2.6.0':
     dependencies:
       ast-types: 0.16.1
       esprima-next: 5.8.4
       recast: 0.22.0
-
-  '@n8n/utils@2.6.1':
-    dependencies:
-      '@n8n/constants': 1.5.0
-      jssha: 3.3.1
-      nanoid: 3.3.18
-      semver: 7.8.6
 
   '@n8n/utils@2.7.1':
     dependencies:
@@ -3659,14 +3641,14 @@ snapshots:
 
   ms@2.1.3: {}
 
-  n8n-workflow@3.6.1(patch_hash=69b43fb9ec08284d581c314452b2f922ebb78fdd868da348de9279bdef5526f9)(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7):
+  n8n-workflow@3.7.1(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)(zod@4.6.7):
     dependencies:
       '@codemirror/autocomplete': 6.20.0
-      '@n8n/constants': 1.5.0
+      '@n8n/constants': 1.5.1
       '@n8n/errors': 1.5.0
-      '@n8n/expression-runtime': 1.6.1
-      '@n8n/tournament': 2.5.1
-      '@n8n/utils': 2.6.1
+      '@n8n/expression-runtime': 1.7.1
+      '@n8n/tournament': 2.6.0
+      '@n8n/utils': 2.7.1
       ast-types: 0.16.1
       axios: 1.22.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       esprima-next: 5.8.4

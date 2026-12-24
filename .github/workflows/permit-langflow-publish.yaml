@@ -200,3 +200,18 @@ jobs:
           changelog=$GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/permit-langflow/CHANGELOG.md
           gh release create "$TAG" dist/* --verify-tag --title "permit-langflow $version" \
             --notes "[PyPI]($pypi) | [Changelog]($changelog)"
+
+  notify:
+    name: Tell R&D
+    needs: [tag, test, build, scan, publish, release]
+    if: always()
+    uses: ./.github/workflows/slack-release.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      package: permit-langflow
+      registry: PyPI
+      project: permit-langflow
+      publish-job: publish
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

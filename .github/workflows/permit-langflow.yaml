@@ -12,7 +12,7 @@ on:
       - '.github/workflows/permit-langflow.yaml'
   # permit-langflow-publish.yaml runs every job here on the tagged commit before it builds. There
   # github.event_name is `push` and the ref is a tag: the jobs that serve a pull request
-  # (dependency review) and the advisory coverage report skip.
+  # (dependency review), the advisory coverage report and the Slack message skip.
   workflow_call:
 
 concurrency:
@@ -300,3 +300,26 @@ jobs:
           # The orjson advisories of this severity that scripts/audit-deps.sh ignores, for the same
           # reason: no fixed release. Remove them here and there together.
           allow-ghsas: GHSA-x24x-6cph-g679, GHSA-gxwc-9pfr-x84p, GHSA-8w9h-qcf8-jg86
+
+  # A coverage report that failed posts nothing: with continue-on-error GitHub calls it a success.
+  notify:
+    name: Tell R&D
+    needs:
+      - audit
+      - floor-audit
+      - pre-commit
+      - test
+      - compatibility
+      - build
+      - coverage-report
+      - dependency-review
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    uses: ./.github/workflows/slack-ci.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      name: permit-langflow
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

@@ -32,7 +32,8 @@ pnpm audit --audit-level=low
 ```
 
 `prek run --all-files` from the repository root also checks secrets, spelling, workflows and shell
-scripts.
+scripts. `scripts/audit.sh` scans the dependencies with pnpm and Trivy in CI. Every week,
+`scripts/security-scan.sh` runs it on the lockfile and on what an install of the plugin resolves to.
 
 Use `pnpm format` to apply formatting. Keep tests independent of private credentials and external
 services.

@@ -141,3 +141,17 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/wheel" dist/*.whl
           "$RUNNER_TEMP/wheel/bin/python" -c \
             'from langchain_permit import PermitSelfQueryRetriever'
+
+  notify:
+    name: Tell R&D
+    needs: [audit, lint, test, test-floor, build]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    uses: ./.github/workflows/slack-ci.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      name: langchain-permit
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

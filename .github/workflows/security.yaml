@@ -1,0 +1,323 @@
+name: Security
+
+# Scans every package and the whole history once a week, because advisories are published while
+# nothing changes here, and posts one message for the whole repository to the security channel.
+# A finding does not fail the run. A scan that did not complete does, and so does a secret that
+# still works.
+on:
+  schedule:
+    - cron: '23 6 * * 1' # Mondays at 06:23 UTC
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+# The job of a package runs its scripts/security-scan.sh, which writes the reports into a folder.
+jobs:
+  langchain-permit:
+    name: langchain-permit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          enable-cache: false
+      - name: Scan the dependencies
+        working-directory: langchain-permit
+        run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
+      - name: Keep the reports for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-langchain-permit
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  permit-fastmcp:
+    name: permit-fastmcp
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          enable-cache: false
+      - name: Scan the dependencies
+        working-directory: permit-fastmcp
+        run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
+      - name: Keep the reports for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-permit-fastmcp
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  permit-langflow:
+    name: permit-langflow
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.15
+          enable-cache: false
+      - name: Scan the dependencies
+        working-directory: permit-langflow
+        run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
+      - name: Keep the reports for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-permit-langflow
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  permit-prisma:
+    name: permit-prisma
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-prisma/.nvmrc
+          package-manager-cache: false
+      - name: Scan the dependencies
+        working-directory: permit-prisma
+        run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
+      - name: Keep the reports for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-permit-prisma
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  n8n-nodes-permitio:
+    name: n8n-nodes-permitio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: n8n-nodes-permitio/.nvmrc
+          package-manager-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        env:
+          npm_config_ignore_scripts: 'true'
+        with:
+          package_json_file: n8n-nodes-permitio/package.json
+          run_install: false
+      - name: Scan the dependencies
+        working-directory: n8n-nodes-permitio
+        run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
+      - name: Keep the reports for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-n8n-nodes-permitio
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  permit-strapi:
+    name: permit-strapi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: permit-strapi/.nvmrc
+          package-manager-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        env:
+          npm_config_ignore_scripts: 'true'
+        with:
+          package_json_file: permit-strapi/package.json
+          run_install: false
+      - name: Setup Trivy
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.77.0
+          cache: false
+      - name: Scan the dependencies
+        working-directory: permit-strapi
+        run: scripts/security-scan.sh "$RUNNER_TEMP/reports"
+      - name: Keep the reports for the message
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: security-permit-strapi
+          path: ${{ runner.temp }}/reports
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 1
+
+  # One message for all of the jobs above. A job without a part in it is an alert when it fails.
+  notify:
+    name: Post to Slack
+    needs:
+      - langchain-permit
+      - permit-fastmcp
+      - permit-langflow
+      - permit-prisma
+      - n8n-nodes-permitio
+      - permit-strapi
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      # A scan that stopped early left no report, and the message says so.
+      - name: Download the reports
+        id: reports
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: security-*
+          path: ${{ runner.temp }}/reports
+      - name: Post to Slack
+        id: post
+        if: always()
+        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
+        with:
+          webhook-url: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
+          message: security-scan
+          needs: ${{ toJSON(needs) }}
+          steps: ${{ toJSON(steps) }}
+          config: |
+            {
+              "title": "Weekly security scan",
+              "post": "manual",
+              "list-by": "package",
+              "parts": [
+                {
+                  "type": "report",
+                  "format": "pip-audit",
+                  "group": "Packages",
+                  "title": "langchain-permit",
+                  "job": "langchain-permit",
+                  "step": "reports",
+                  "names": "locked latest lowest",
+                  "file": "{env.RUNNER_TEMP}/reports/security-langchain-permit/{name}.json"
+                },
+                {
+                  "type": "report",
+                  "format": "pip-audit",
+                  "group": "Packages",
+                  "title": "permit-fastmcp",
+                  "job": "permit-fastmcp",
+                  "step": "reports",
+                  "names": "locked latest lowest",
+                  "file": "{env.RUNNER_TEMP}/reports/security-permit-fastmcp/{name}.json"
+                },
+                {
+                  "type": "report",
+                  "format": "pip-audit",
+                  "group": "Packages",
+                  "title": "permit-langflow",
+                  "job": "permit-langflow",
+                  "step": "reports",
+                  "names": "locked latest lowest",
+                  "file": "{env.RUNNER_TEMP}/reports/security-permit-langflow/{name}.json"
+                },
+                {
+                  "type": "report",
+                  "format": "findings",
+                  "group": "Packages",
+                  "title": "permit-prisma",
+                  "job": "permit-prisma",
+                  "step": "reports",
+                  "names": "package example",
+                  "file": "{env.RUNNER_TEMP}/reports/security-permit-prisma/{name}.json"
+                },
+                {
+                  "type": "report",
+                  "format": "pnpm-audit",
+                  "group": "Packages",
+                  "title": "n8n-nodes-permitio",
+                  "job": "n8n-nodes-permitio",
+                  "step": "reports",
+                  "file": "{env.RUNNER_TEMP}/reports/security-n8n-nodes-permitio/pnpm-audit.json"
+                },
+                {
+                  "type": "report",
+                  "format": "pnpm-audit",
+                  "group": "Packages",
+                  "title": "permit-strapi",
+                  "job": "permit-strapi",
+                  "step": "reports",
+                  "names": "locked latest",
+                  "file": "{env.RUNNER_TEMP}/reports/security-permit-strapi/pnpm-audit-{name}.json"
+                }
+              ]
+            }
+      # The action sets its output `outcome` in every run in which it starts. Without one nothing was
+      # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other
+      # text from outside. curl reads the URL from a pipe, because other processes can read its
+      # command line.
+      - name: Post that the message was not posted
+        if: always() && steps.post.outputs.outcome == ''
+        env:
+          WEBHOOK: ${{ secrets.PERMITIO_SECURITY_ALERTS_SLACK_WEBHOOK_URL }}
+          TEXT: >-
+            :rotating_light: The weekly security scan of ${{ github.repository }} could not post its
+            results, so nothing is known about this week's scan.
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
+            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+              --header 'Content-Type: application/json' --data-binary @- \
+              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null

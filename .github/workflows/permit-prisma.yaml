@@ -6,10 +6,12 @@ on:
     paths:
       - 'permit-prisma/**'
       - '.github/workflows/permit-prisma.yaml'
+      - '.github/scripts/install-release-binary.sh'
   pull_request:
     paths:
       - 'permit-prisma/**'
       - '.github/workflows/permit-prisma.yaml'
+      - '.github/scripts/install-release-binary.sh'
   # permit-prisma-publish.yaml runs these checks again on the tagged commit.
   workflow_call:
 
@@ -46,7 +48,7 @@ jobs:
           package-manager-cache: false
       - name: Install verified osv-scanner binary
         run: |
-          scripts/install-release-binary.sh \
+          ../.github/scripts/install-release-binary.sh \
             https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64 \
             fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 \
             osv-scanner "$RUNNER_TEMP/bin"
@@ -89,7 +91,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install verified prek binary
         run: |
-          scripts/install-release-binary.sh \
+          ../.github/scripts/install-release-binary.sh \
             https://github.com/j178/prek/releases/download/v0.6.0/prek-x86_64-unknown-linux-gnu.tar.gz \
             90306caeeb22da633a36fc4c4d9a1f7eda1fe52fc3f980c6697533ed608ec5b5 \
             prek-x86_64-unknown-linux-gnu/prek "$RUNNER_TEMP/bin"

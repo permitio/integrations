@@ -1,0 +1,63 @@
+name: Slack message for CI
+
+# Tells R&D that CI did not pass on main. The CI of each package calls it, so the message is the same
+# for all of them.
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: What CI checked, such as the name of the package
+        type: string
+        required: true
+      needs:
+        description: toJSON(needs) of the job that calls, which needs every other job
+        type: string
+        required: true
+    secrets:
+      webhook-url:
+        description: The webhook of the R&D channel
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  post:
+    name: Post to Slack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Post to Slack
+        id: post
+        if: always()
+        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
+        env:
+          NAME: ${{ inputs.name }}
+        with:
+          webhook-url: ${{ secrets.webhook-url }}
+          message: checks
+          needs: ${{ inputs.needs }}
+          config: |
+            {
+              "title": "CI of {env.NAME}",
+              "allow-skipped": true
+            }
+      # The action sets its output `outcome` in every run in which it starts. Without one nothing was
+      # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other
+      # text from outside. curl reads the URL from a pipe, because other processes can read its
+      # command line.
+      - name: Post that the message was not posted
+        if: always() && steps.post.outputs.outcome == ''
+        env:
+          WEBHOOK: ${{ secrets.webhook-url }}
+          TEXT: >-
+            :rotating_light: CI of ${{ inputs.name }} in ${{ github.repository }} did not pass on main.
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
+            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+              --header 'Content-Type: application/json' --data-binary @- \
+              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null

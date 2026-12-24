@@ -10,6 +10,8 @@ has setup and checks, RELEASING.md the release process.
 - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run build`
 - `prek run --all-files`, in this folder, runs the package's hooks. From the repository root it
   also runs the repository-wide ones.
+- `scripts/security-scan.sh <new-folder>` is the weekly scan: `npm audit` of both lockfiles and of a
+  new install of the published package.
 
 ## Rules
 

@@ -281,7 +281,7 @@ jobs:
                   "title": "permit-prisma",
                   "job": "permit-prisma",
                   "step": "reports",
-                  "names": "package example",
+                  "names": "package example latest",
                   "file": "{env.RUNNER_TEMP}/reports/security-permit-prisma/{name}.json"
                 },
                 {

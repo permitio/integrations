@@ -248,3 +248,18 @@ jobs:
       # require, and type-checks a strict TypeScript consumer.
       - name: Check the package as users get it
         run: scripts/check-package.sh "$RUNNER_TEMP"/permitio-permit-prisma-*.tgz
+
+  # Only for main: a release runs these checks too, and permit-prisma-publish.yaml has its own message.
+  notify:
+    name: Tell R&D
+    needs: [audit, dependency-review, lint, test, integration, examples, package]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    uses: ./.github/workflows/slack-ci.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      name: permit-prisma
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

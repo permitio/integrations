@@ -174,3 +174,18 @@ jobs:
           fi
           gh release create "$TAG" "$tarball" "${args[@]}" \
             --notes "[npm]($npm) | [Changelog]($changelog)"
+
+  notify:
+    name: Tell R&D
+    needs: [tag, checks, build, publish, release]
+    if: always()
+    uses: ./.github/workflows/slack-release.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      package: permit-prisma
+      registry: npm
+      project: '@permitio/permit-prisma'
+      publish-job: publish
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

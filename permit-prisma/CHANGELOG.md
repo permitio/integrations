@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `permitio` 3.1.0 or later is now required. It was 3.0.0 or later.
+
 ## 0.1.1 (2026-12-22)
 
 - The source moved to [permitio/integrations](https://github.com/permitio/integrations/tree/main/permit-prisma).

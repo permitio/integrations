@@ -14,6 +14,23 @@ updates:
       github-actions:
         patterns:
           - '*'
+  # The hooks in the root .pre-commit-config.yaml. repository.yaml and security.yaml pin gitleaks,
+  # typos, actionlint and zizmor too, where Dependabot can't update them: change those in the same
+  # pull request.
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    ignore:
+      # typos also tags its crates, some of them with higher versions, such as varcon-core-v5.0.8.
+      - dependency-name: https://github.com/crate-ci/typos
+        versions: ['>=2']
+    groups:
+      hooks:
+        patterns:
+          - '*'
   # One entry per package.
   # uv.lock; pyproject.toml's `exclude-newer = "7 days"` also keeps uv from locking newer releases.
   # A published library, so its dependency ranges change only when a release needs it.

@@ -46,6 +46,10 @@ this folder, and inside the release:
 - **Build**: the wheel and sdist contents, and the wheel installed in a clean venv.
 - **Dependency review** (pull requests only).
 
+Once a week, `.github/workflows/security.yaml` runs `scripts/security-scan.sh`: the same audit of the
+locked, the latest and the lowest versions, with nothing ignored. It reports to Slack and blocks
+nothing.
+
 The **Coverage report** job writes the combined line coverage to the job summary and blocks
 nothing. The secret scan, the spelling check and the workflow checks run for the whole repository in
 `.github/workflows/repository.yaml`.

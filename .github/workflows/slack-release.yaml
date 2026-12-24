@@ -1,0 +1,123 @@
+name: Slack message for a release
+
+# Tells R&D that a package was released, or which job stopped the release. The publish workflow of
+# each package calls it, so the message is the same for all of them.
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: The folder of the package. Its tags are <package>-v<version>.
+        type: string
+        required: true
+      registry:
+        description: npm or PyPI
+        type: string
+        required: true
+      project:
+        description: The name of the package in the registry
+        type: string
+        required: true
+      publish-job:
+        description: The ID of the job that publishes
+        type: string
+        default: publish
+      needs:
+        description: toJSON(needs) of the job that calls, which needs every other job
+        type: string
+        required: true
+    secrets:
+      webhook-url:
+        description: The webhook of the R&D channel
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+jobs:
+  post:
+    name: Post to Slack
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      # The action knows tags such as v1.2.3, and the tags here start with the package.
+      - name: Read the version from the tag and how the release ended
+        id: release
+        env:
+          NEEDS: ${{ inputs.needs }}
+          PACKAGE: ${{ inputs.package }}
+          PROJECT: ${{ inputs.project }}
+          PUBLISH_JOB: ${{ inputs.publish-job }}
+          REGISTRY: ${{ inputs.registry }}
+        run: |
+          version=${GITHUB_REF_NAME#"$PACKAGE-v"}
+          case $REGISTRY in
+            npm) page=https://www.npmjs.com/package/$PROJECT/v/$version ;;
+            PyPI) page=https://pypi.org/project/$PROJECT/$version/ ;;
+            *)
+              echo "::error::$REGISTRY is not npm or PyPI."
+              exit 1
+              ;;
+          esac
+          pre_release=false
+          if [[ ${version%.post*} == *[a-z-]* ]]; then
+            pre_release=true
+          fi
+          passed=$(jq 'all(.result == "success")' <<<"$NEEDS")
+          published=$(jq -er --arg job "$PUBLISH_JOB" '.[$job].result' <<<"$NEEDS")
+          case $published in
+            success) advice='Check the release before anyone uses it.' ;;
+            skipped) advice='' ;;
+            *) advice="This version may be on $REGISTRY already, so check it before another try." ;;
+          esac
+          {
+            echo "version=$version"
+            echo "page=$page"
+            echo "pre-release=$pre_release"
+            echo "passed=$passed"
+            echo "advice=$advice"
+          } >>"$GITHUB_OUTPUT"
+      # Only a failed release gets its version from the step above. The action refuses to announce a
+      # version that is not the whole tag. `when-failed` replaces the action's own advice, so the
+      # step above repeats that.
+      - name: Post to Slack
+        id: post
+        if: always()
+        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
+        env:
+          NAME: ${{ steps.release.outputs.passed == 'true' && 'Release' || inputs.package }}
+          PACKAGE: ${{ inputs.package }}
+          REGISTRY: ${{ inputs.registry }}
+        with:
+          webhook-url: ${{ secrets.webhook-url }}
+          message: release
+          needs: ${{ inputs.needs }}
+          steps: ${{ toJSON(steps) }}
+          config: |
+            {
+              "name": "{env.NAME}",
+              "version": ${{ steps.release.outputs.passed == 'false' && '"{steps.release.outputs.version}"' || 'null' }},
+              "registry": "[{env.REGISTRY}]({steps.release.outputs.page})",
+              "pre-release": "{steps.release.outputs.pre-release}",
+              "publish-job": "${{ inputs.publish-job }}",
+              "when-failed": "[{steps.release.outputs.advice}]({steps.release.outputs.page}) [RELEASING.md]({run.repository-url}/blob/main/{env.PACKAGE}/RELEASING.md) says what to do when a job fails."
+            }
+      # The action sets its output `outcome` in every run in which it starts. Without one nothing was
+      # posted, so this step posts that. Nothing escapes TEXT, so it holds no branch, tag or other
+      # text from outside. curl reads the URL from a pipe, because other processes can read its
+      # command line.
+      - name: Post that the message was not posted
+        if: always() && steps.post.outputs.outcome == ''
+        env:
+          WEBHOOK: ${{ secrets.webhook-url }}
+          TEXT: >-
+            :rotating_light: The release of ${{ inputs.package }} in ${{ github.repository }} could
+            not post its result. Check the run and the registry before another try.
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
+            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+              --header 'Content-Type: application/json' --data-binary @- \
+              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null

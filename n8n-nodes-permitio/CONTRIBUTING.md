@@ -49,6 +49,9 @@ optional fields are expected: moving a field into a collection would break saved
 consumer test loads the packaged node and credential. Check both entry points when changing the
 build. No real API key is needed.
 
+Once a week, `scripts/security-scan.sh` audits the lockfile again and runs n8n's scanner on the
+version that npm serves.
+
 Explain the workflow behavior your pull request changes, how you tested it and any compatibility
 impact. Update the [README](README.md) examples alongside changes to node fields or results.
 

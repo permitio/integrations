@@ -398,6 +398,8 @@ uv run ruff format --check . && uv run ruff check . && uv run ty check
 uv run pytest
 ```
 
+Once a week, CI runs `scripts/security-scan.sh`. It looks for known vulnerabilities in the locked dependencies, and in the newest and the lowest versions that the package allows.
+
 To run a demo, set the variables above and start it from this folder, for example `uv run examples/demo_permissions_check.py`.
 
 What changed in each version is in the [changelog](https://github.com/permitio/integrations/blob/main/langchain-permit/CHANGELOG.md).

@@ -13,4 +13,6 @@ for hook setup and [Releasing](RELEASING.md) for the release process.
 - Run `prek run --all-files` from the repository root after workflow changes, and
   `pnpm test:scripts` after changes in `scripts/`. Pin external actions by commit with version
   comments and use the minimum permissions each job needs.
+- `scripts/security-scan.sh OUT` is the weekly scan of the lockfile and of the version on npm. It
+  fails only when a scan did not complete.
 - Keep generated output and archives out of commits. Never publish while testing a change.

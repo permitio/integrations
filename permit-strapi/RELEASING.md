@@ -54,9 +54,9 @@ a new version and a new tag.
 Don't select "Re-run all jobs" once the archive is on npm. It builds a new archive, and the check
 against npm then stops the run if that one "differs from the build".
 
-The last job can be re-run too. It publishes the GitHub release only after both files are uploaded.
-If it was interrupted, also delete the draft that it left. If it says that a release with the same
-tag name already exists, the release is complete.
+The job that creates the GitHub release can be re-run too. It publishes the release only after both
+files are uploaded. If it was interrupted, also delete the draft that it left. If it says that a
+release with the same tag name already exists, the release is complete.
 
 To compare npm with the archive again later, run
 [permit-strapi verify npm](https://github.com/permitio/integrations/actions/workflows/permit-strapi-verify-npm.yaml)

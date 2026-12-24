@@ -21,6 +21,3 @@ overrides:
   tmp@0.2.4: 0.2.7
   # The Node types follow the oldest Node.js a supported n8n runs on, which is older than Vitest's.
   'vitest>@types/node:peer': '>=20'
-# Use Zod 4's IPv4 and IPv6 checks in the test host until n8n upgrades.
-patchedDependencies:
-  n8n-workflow@3.6.1: patches/n8n-workflow.patch

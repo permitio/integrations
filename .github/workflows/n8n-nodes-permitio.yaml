@@ -262,3 +262,18 @@ jobs:
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+
+  # Skipped in a release, which n8n-nodes-permitio-publish.yaml reports itself.
+  notify:
+    name: Tell R&D
+    needs: [build, test, older-node, n8n-host, review]
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    uses: ./.github/workflows/slack-ci.yaml # zizmor: ignore[self-repository]
+    permissions: {}
+    with:
+      name: n8n-nodes-permitio
+      needs: ${{ toJSON(needs) }}
+    secrets:
+      webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}

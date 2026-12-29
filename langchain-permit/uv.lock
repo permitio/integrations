@@ -1135,7 +1135,7 @@ requires-dist = [
     { name = "langchain-core", specifier = ">=1.2.22,<2.0.0" },
     { name = "langchain-text-splitters", specifier = ">=1.1.2,<2.0.0" },
     { name = "lark", specifier = ">=1.3.1,<2.0.0" },
-    { name = "permit", specifier = ">=3.0.1,<4.0.0" },
+    { name = "permit", specifier = ">=3.0.1,<5.0.0" },
     { name = "pydantic", specifier = ">=2.10.6,<3.0.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.15.0,<3.0.0" },
     { name = "requests", specifier = ">=2.33.0,<3.0.0" },
@@ -1791,7 +1791,7 @@ wheels = [
 
 [[package]]
 name = "permit"
-version = "3.2.2"
+version = "4.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiohttp" },
@@ -1803,9 +1803,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "yarl" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/09/11/7b78fdf89bad1eff07dddd7ad0c4727af7f31c8080d03d68fc190739ac87/permit-3.2.2.tar.gz", hash = "sha256:f8bf124c77bfc8a070391785c6f1c3fafd37319f9b494b4af7b24dc367185e68", size = 264594, upload-time = "2026-12-17T01:30:27.717Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/17/73/86d9eba1d95b92767a526ca932fbb8c11075438399767e0580a23c048452/permit-4.0.0.tar.gz", hash = "sha256:7b152cc2ef7bf2fb923814529b8a654585b6551772503cea3a60d827c74327dc", size = 281353, upload-time = "2026-12-13T02:41:28.998Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/55/21dfe7c0d45b67c240c8899e84b79768c2647215007c65da0b0a300057ab/permit-3.2.2-py3-none-any.whl", hash = "sha256:825782bab4ed918120503c1b24d7da5b54617de802ca861803f41e12f39f8a28", size = 233324, upload-time = "2026-12-17T01:30:26.049Z" },
+    { url = "https://files.pythonhosted.org/packages/47/be/c527a37dd65028f37145cb8972e55582ce8dc817295234dbffe6699b3012/permit-4.0.0-py3-none-any.whl", hash = "sha256:c4d5c3668c9344049e7e7062b17a695fe8c3febe365ee2c1b462809be4ef9ab0", size = 234854, upload-time = "2026-12-13T02:41:27.33Z" },
 ]
 
 [[package]]
